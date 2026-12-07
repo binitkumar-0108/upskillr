@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 const Video = require('../models/Video');
 const Course = require('../models/Course');
 const { extractYouTubeId, getThumbnailUrl } = require('../utils/youtube');
+const Enrollment = require('../models/Enrollment');
+const VideoView = require('../models/VideoView');
 
 /**
  * 1. getVideosByCourse
@@ -16,7 +18,13 @@ const getVideosByCourse = async (req, res) => {
     }
 
     const videos = await Video.find({ course: courseId }).sort({ order: 1 });
-    return res.status(200).json(videos);
+    const course = await Course.findById(courseId).select('modules');
+    const enrolled = req.user.role !== 'learner' || await Enrollment.exists({ learner: req.user._id, course: courseId });
+    return res.status(200).json(videos.map((video) => {
+      const data = video.toObject();
+      if (!enrolled) delete data.youtubeId;
+      return { ...data, moduleTitle: course?.modules.find((m) => String(m._id) === String(video.module))?.title || null };
+    }));
   } catch (error) {
     return res.status(500).json({ message: error.message || 'Server error' });
   }
@@ -39,6 +47,7 @@ const addVideo = async (req, res) => {
     if (!course) {
       return res.status(404).json({ message: 'Course not found' });
     }
+    if (req.user.role === 'instructor' && String(course.instructor) !== String(req.user._id)) return res.status(403).json({ message: 'You can only add videos to your own courses' });
 
     const youtubeId = extractYouTubeId(youtubeUrl);
     if (!youtubeId) {
@@ -53,6 +62,8 @@ const addVideo = async (req, res) => {
       youtubeId,
       thumbnail,
       description,
+      module: req.body.module || undefined,
+      addedBy: req.user._id,
     });
 
     await video.save();
@@ -78,6 +89,7 @@ const getVideoById = async (req, res) => {
     if (!video) {
       return res.status(404).json({ message: 'Video not found' });
     }
+    if (req.user.role === 'learner' && !await Enrollment.exists({ learner: req.user._id, course: video.course })) return res.status(403).json({ message: 'Enroll in this course to access its videos' });
 
     return res.status(200).json(video);
   } catch (error) {
@@ -101,11 +113,16 @@ const updateVideo = async (req, res) => {
     if (!video) {
       return res.status(404).json({ message: 'Video not found' });
     }
+    if (req.user.role !== 'instructor' || String((await Course.findById(video.course))?.instructor) !== String(req.user._id)) return res.status(403).json({ message: 'You cannot edit this video' });
 
-    const { title, description, order } = req.body;
+    const { title, description, order, module } = req.body;
     if (title !== undefined) video.title = title;
     if (description !== undefined) video.description = description;
     if (order !== undefined) video.order = order;
+    if (module !== undefined) {
+      if (module && !(await Course.exists({ _id: video.course, 'modules._id': module }))) return res.status(400).json({ message: 'Module does not belong to this course' });
+      video.module = module || undefined;
+    }
 
     await video.save();
     return res.status(200).json(video);
@@ -126,15 +143,44 @@ const deleteVideo = async (req, res) => {
       return res.status(404).json({ message: 'Video not found' });
     }
 
-    const video = await Video.findByIdAndDelete(id);
+    const video = await Video.findById(id);
     if (!video) {
       return res.status(404).json({ message: 'Video not found' });
     }
+    if (req.user.role === 'instructor' && String((await Course.findById(video.course))?.instructor) !== String(req.user._id)) return res.status(403).json({ message: 'You cannot delete this video' });
+    await Video.findByIdAndDelete(id);
+    await VideoView.deleteMany({ video: id });
 
     return res.status(200).json({ message: 'Video deleted successfully' });
   } catch (error) {
     return res.status(500).json({ message: error.message || 'Server error' });
   }
+};
+
+const recordVideoView = async (req, res) => {
+  try {
+    if (req.user.role !== 'learner') return res.status(403).json({ message: 'Only learners can record viewing progress' });
+    const video = await Video.findById(req.params.id);
+    if (!video) return res.status(404).json({ message: 'Video not found' });
+    if (!await Enrollment.exists({ learner: req.user._id, course: video.course })) return res.status(403).json({ message: 'Enroll in this course to record views' });
+    const now = new Date();
+    const view = await VideoView.findOneAndUpdate(
+      { learner: req.user._id, video: video._id },
+      { $setOnInsert: { learner: req.user._id, video: video._id, course: video.course, firstViewedAt: now }, $set: { lastViewedAt: now }, $inc: { views: 1 } },
+      { upsert: true, new: true }
+    );
+    return res.json(view);
+  } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
+};
+
+const getVideoViews = async (req, res) => {
+  try {
+    const video = await Video.findById(req.params.id).populate('course', 'instructor');
+    if (!video) return res.status(404).json({ message: 'Video not found' });
+    if (!['admin', 'superAdmin'].includes(req.user.role) && !(req.user.role === 'instructor' && String(video.course.instructor) === String(req.user._id))) return res.status(403).json({ message: 'You cannot view this report' });
+    const rows = await VideoView.find({ video: video._id }).populate('learner', 'name email').sort({ lastViewedAt: -1 });
+    return res.json(rows.map((r) => ({ learner: r.learner, firstViewedAt: r.firstViewedAt, lastViewedAt: r.lastViewedAt, views: r.views })));
+  } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
 };
 
 module.exports = {
@@ -143,4 +189,6 @@ module.exports = {
   getVideoById,
   updateVideo,
   deleteVideo,
+  recordVideoView,
+  getVideoViews,
 };

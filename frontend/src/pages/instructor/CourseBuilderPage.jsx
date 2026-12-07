@@ -5,9 +5,8 @@ import { videoService } from '../../api/videoService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import Modal from '../../components/common/Modal';
 import toast from 'react-hot-toast';
+import { useAuth } from '../../context/AuthContext';
 import { ArrowLeft, Plus, Trash2, Edit2, Layers, Video, GripVertical, Save } from 'lucide-react';
-
-const getModKey = id => `upskillr_modules_${id}`;
 
 export default function CourseBuilderPage() {
   const { courseId } = useParams();
@@ -16,6 +15,7 @@ export default function CourseBuilderPage() {
   const [videos, setVideos] = useState([]);
   const [modules, setModules] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [addVideoOpen, setAddVideoOpen] = useState(false);
   const [videoForm, setVideoForm] = useState({ title:'', youtubeUrl:'', description:'' });
   const [addingVideo, setAddingVideo] = useState(false);
@@ -23,30 +23,56 @@ export default function CourseBuilderPage() {
   const [editForm, setEditForm] = useState({});
   const [newModTitle, setNewModTitle] = useState('');
   const [addingMod, setAddingMod] = useState(false);
+  const [editingModule, setEditingModule] = useState(null);
+  const [moduleTitle, setModuleTitle] = useState('');
+  const [viewingVideo, setViewingVideo] = useState(null);
+  const [viewRows, setViewRows] = useState([]);
+  const [viewsLoading, setViewsLoading] = useState(false);
+  const [viewsError, setViewsError] = useState('');
+  const { user } = useAuth();
 
   useEffect(() => {
     Promise.all([courseService.getById(courseId), videoService.getByCourse(courseId)])
       .then(([c, v]) => {
         setCourse(c);
         setVideos(v);
-        const stored = localStorage.getItem(getModKey(courseId));
-        if (stored) setModules(JSON.parse(stored));
+        setModules(c.modules || []);
       })
-      .catch(() => toast.error('Failed to load course'))
+      .catch((err) => { setLoadError(err.response?.data?.message || 'Failed to load course'); toast.error('Failed to load course'); })
       .finally(() => setLoading(false));
   }, [courseId]);
 
-  const saveMods = m => { setModules(m); localStorage.setItem(getModKey(courseId), JSON.stringify(m)); };
-  const getModForVideo = vId => localStorage.getItem(`upskillr_video_module_${vId}`)?.replace(/"/g,'') || null;
-  const setModForVideo = (vId, mId) => { localStorage.setItem(`upskillr_video_module_${vId}`, JSON.stringify(mId)); setVideos(v=>[...v]); };
-
-  const handleAddMod = () => {
-    if (!newModTitle.trim()) { toast.error('Module title required'); return; }
-    saveMods([...modules, { id:`mod-${Date.now()}`, title:newModTitle.trim() }]);
-    setNewModTitle(''); setAddingMod(false); toast.success('Module added');
+  const saveMods = async next => {
+    const saved = await courseService.update(courseId, { modules: next.map(m => ({ _id: m._id, title: m.title })) });
+    setModules(saved.modules || []);
+    return saved.modules || [];
+  };
+  const getModForVideo = vId => videos.find(v => v._id === vId)?.module || '';
+  const setModForVideo = async (vId, mId) => {
+    try { const updated = await videoService.update(vId, { module: mId || null }); setVideos(v => v.map(item => item._id === updated._id ? updated : item)); }
+    catch (err) { toast.error(err.response?.data?.message || 'Failed to update video module'); }
   };
 
-  const handleDeleteMod = id => { saveMods(modules.filter(m=>m.id!==id)); toast.success('Module removed'); };
+  const handleAddMod = async () => {
+    if (!newModTitle.trim()) { toast.error('Module title required'); return; }
+    try { await saveMods([...modules, { title:newModTitle.trim() }]); setNewModTitle(''); setAddingMod(false); toast.success('Module added'); }
+    catch (err) { toast.error(err.response?.data?.message || 'Failed to add module'); }
+  };
+
+  const handleDeleteMod = async id => { try { await saveMods(modules.filter(m=>m._id!==id)); toast.success('Module removed'); } catch { toast.error('Failed to remove module'); } };
+
+  const handleRenameModule = async () => {
+    if (!moduleTitle.trim()) return toast.error('Module name is required');
+    try { await saveMods(modules.map(m => m._id === editingModule._id ? { ...m, title: moduleTitle.trim() } : m)); setEditingModule(null); toast.success('Module updated'); }
+    catch (err) { toast.error(err.response?.data?.message || 'Failed to update module'); }
+  };
+
+  const handleShowViews = async video => {
+    setViewingVideo(video); setViewsLoading(true); setViewsError(''); setViewRows([]);
+    try { setViewRows(await videoService.getViews(video._id)); }
+    catch (err) { setViewsError(err.response?.data?.message || 'Failed to load student views'); }
+    finally { setViewsLoading(false); }
+  };
 
   const handleAddVideo = async () => {
     if (!videoForm.title.trim() || !videoForm.youtubeUrl.trim()) { toast.error('Title and URL required'); return; }
@@ -81,6 +107,7 @@ export default function CourseBuilderPage() {
   };
 
   if (loading) return <div className="flex justify-center py-32"><LoadingSpinner size="lg" /></div>;
+  if (loadError) return <div className="page-chrome py-16 text-center"><p className="text-sm text-st-danger mb-4">{loadError}</p><button onClick={() => navigate('/instructor/courses')} className="btn-secondary">Back to courses</button></div>;
   if (!course) return null;
 
   return (
@@ -153,10 +180,12 @@ export default function CourseBuilderPage() {
                         onChange={e => setModForVideo(v._id, e.target.value)}
                       >
                         <option value="">No module</option>
-                        {modules.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}
+                        {modules.map(m => <option key={m._id} value={m._id}>{m.title}</option>)}
                       </select>
                     )}
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => navigate(`/learn/${courseId}?video=${v._id}`)} title="Play video" className="btn-icon text-ink-secondary"><Video className="w-3.5 h-3.5" /></button>
+                      {(user?.role === 'instructor' || user?.role === 'admin' || user?.role === 'superAdmin') && <button onClick={() => handleShowViews(v)} title="Student views" className="btn-icon text-ink-secondary text-xs">Views</button>}
                       <button onClick={() => { setEditVideo(v); setEditForm({ title:v.title, description:v.description||'', order:v.order }); }}
                         className="btn-icon text-ink-secondary">
                         <Edit2 className="w-3.5 h-3.5" />
@@ -204,18 +233,18 @@ export default function CourseBuilderPage() {
           ) : (
             <div className="divide-y divide-ui-border">
               {modules.map((m, i) => (
-                <div key={m.id} className="flex items-center justify-between px-5 py-3 group hover:bg-pg-canvas">
+                <div key={m._id} className="flex items-center justify-between px-5 py-3 group hover:bg-pg-canvas">
                   <div className="flex items-center gap-2.5">
                     <span className="text-xs font-medium text-ink-muted w-4">{i+1}</span>
                     <span className="text-sm text-ink">{m.title}</span>
                     <span className="text-2xs text-ink-muted">
-                      ({videos.filter(v => getModForVideo(v._id) === m.id).length})
+                      ({videos.filter(v => getModForVideo(v._id) === m._id).length})
                     </span>
                   </div>
-                  <button onClick={() => handleDeleteMod(m.id)}
-                    className="btn-icon opacity-0 group-hover:opacity-100 text-st-danger hover:bg-st-danger-b">
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => { setEditingModule(m); setModuleTitle(m.title); }} className="btn-icon text-ink-secondary" title="Rename module"><Edit2 className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => handleDeleteMod(m._id)} className="btn-icon text-st-danger hover:bg-st-danger-b"><Trash2 className="w-3.5 h-3.5" /></button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -276,6 +305,17 @@ export default function CourseBuilderPage() {
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal open={!!editingModule} onClose={() => setEditingModule(null)} title="Rename Module">
+        <div className="space-y-4">
+          <label className="field-group"><span className="field-label">Module name</span><input className="field" value={moduleTitle} onChange={e => setModuleTitle(e.target.value)} /></label>
+          <div className="flex gap-3"><button onClick={handleRenameModule} className="btn-primary flex-1">Save changes</button><button onClick={() => setEditingModule(null)} className="btn-secondary">Cancel</button></div>
+        </div>
+      </Modal>
+
+      <Modal open={!!viewingVideo} onClose={() => setViewingVideo(null)} title={`Students who viewed ${viewingVideo?.title || ''}`}>
+        {viewsLoading ? <div className="py-8 flex justify-center"><LoadingSpinner /></div> : viewsError ? <p className="py-8 text-center text-sm text-st-danger">{viewsError}</p> : viewRows.length === 0 ? <p className="py-8 text-center text-sm text-ink-muted">No students have viewed this video yet.</p> : <div className="divide-y divide-ui-border max-h-80 overflow-y-auto">{viewRows.map(row => <div key={row.learner._id} className="py-3 flex items-center justify-between gap-3"><div><p className="text-sm font-medium text-ink">{row.learner.name}</p><p className="text-xs text-ink-muted">{row.learner.email}</p></div><div className="text-right text-xs text-ink-muted"><p>{row.views} view{row.views === 1 ? '' : 's'}</p><p>{new Date(row.lastViewedAt).toLocaleString()}</p></div></div>)}</div>}
       </Modal>
     </div>
   );

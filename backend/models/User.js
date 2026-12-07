@@ -20,9 +20,10 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['instructor', 'learner'],
+      enum: ['instructor', 'learner', 'admin', 'superAdmin'],
       default: 'learner',
     },
+    isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

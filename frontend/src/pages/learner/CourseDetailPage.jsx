@@ -21,6 +21,10 @@ export default function CourseDetailPage() {
   const [ratingOpen, setRatingOpen] = useState(false);
   const [ratingValue, setRatingValue] = useState(0);
   const [reviewText, setReviewText] = useState('');
+  const [viewVideo, setViewVideo] = useState(null);
+  const [viewRows, setViewRows] = useState([]);
+  const [viewsLoading, setViewsLoading] = useState(false);
+  const [viewsError, setViewsError] = useState('');
 
   useEffect(() => {
     Promise.all([courseService.getById(id), videoService.getByCourse(id)])
@@ -30,20 +34,29 @@ export default function CourseDetailPage() {
   }, [id]);
 
   const enrolled   = isEnrolled(id);
+  const canPlay = enrolled || ['instructor', 'admin', 'superAdmin'].includes(user?.role);
   const progress   = getCourseProgress(id, videos.length);
   const myRating   = getRating(id);
   const allRatings = getCourseRatings(id);
   const avgRating  = allRatings.length ? (allRatings.reduce((s,r)=>s+r.rating,0)/allRatings.length).toFixed(1) : null;
 
-  const handleEnroll = () => {
+  const handleEnroll = async () => {
     if (!user) { navigate('/login'); return; }
-    enroll(id); toast.success('Enrolled! Start learning now.');
+    try { await enroll(id); toast.success('Enrolled! Start learning now.'); }
+    catch (err) { toast.error(err.response?.data?.message || 'Could not enroll in this course'); }
   };
 
   const handleRating = () => {
     if (!ratingValue) { toast.error('Select a rating'); return; }
     submitRating(id, ratingValue, reviewText);
     setRatingOpen(false); toast.success('Rating submitted');
+  };
+
+  const showViews = async (video) => {
+    setViewVideo(video); setViewsLoading(true); setViewsError(''); setViewRows([]);
+    try { setViewRows(await videoService.getViews(video._id)); }
+    catch (err) { setViewsError(err.response?.data?.message || 'Failed to load student views'); }
+    finally { setViewsLoading(false); }
   };
 
   if (loading) return <div className="flex justify-center py-32"><LoadingSpinner size="lg" /></div>;
@@ -84,6 +97,7 @@ export default function CourseDetailPage() {
                 <button onClick={() => navigate(`/learn/${id}`)} className="btn-primary w-full justify-center">
                   {progress > 0 ? 'Continue Learning' : 'Start Learning'}
                 </button>
+                <button onClick={() => navigate(`/courses/${id}/modules`)} className="btn-secondary w-full justify-center btn-sm">View course modules</button>
                 {!myRating ? (
                   <button onClick={() => setRatingOpen(true)} className="btn-secondary w-full justify-center btn-sm">
                     Rate this course
@@ -95,6 +109,8 @@ export default function CourseDetailPage() {
                   </div>
                 )}
               </div>
+            ) : canPlay ? (
+              <div className="space-y-3"><p className="text-sm text-ink-secondary">Preview course videos</p><button onClick={() => videos[0] && navigate(`/learn/${id}?video=${videos[0]._id}`)} disabled={!videos.length} className="btn-primary w-full justify-center"><Play className="w-4 h-4" /> Play first video</button></div>
             ) : (
               <div className="space-y-3">
                 <p className="text-sm text-ink-secondary">Enroll to access all videos and track progress.</p>
@@ -118,21 +134,15 @@ export default function CourseDetailPage() {
             </div>
           ) : (
             <div className="divide-y divide-ui-border">
-              {videos.map((v, i) => (
-                <button key={v._id}
-                  onClick={() => enrolled ? navigate(`/learn/${id}?video=${v._id}`) : handleEnroll()}
-                  className="w-full flex items-center gap-3 px-5 py-3.5 text-left hover:bg-pg-canvas
-                             transition-colors group">
-                  <div className="w-7 h-7 rounded border border-ui-border bg-pg-canvas flex items-center justify-center
-                                  text-xs text-ink-muted flex-shrink-0 group-hover:border-accent/40">
-                    {enrolled ? <Play className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-ink truncate group-hover:text-accent">{v.title}</p>
-                    {v.description && <p className="text-2xs text-ink-muted truncate mt-0.5">{v.description}</p>}
-                  </div>
-                  {v.duration && <span className="text-2xs text-ink-muted flex-shrink-0">{v.duration}</span>}
-                </button>
+              {videos.map((v) => (
+                <div key={v._id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-pg-canvas">
+                  <button onClick={() => canPlay ? navigate(`/learn/${id}?video=${v._id}`) : handleEnroll()} className="flex items-center gap-3 flex-1 min-w-0 text-left group">
+                    <div className="w-7 h-7 rounded border border-ui-border bg-pg-canvas flex items-center justify-center text-xs text-ink-muted flex-shrink-0 group-hover:border-accent/40">{canPlay ? <Play className="w-3 h-3" /> : <Lock className="w-3 h-3" />}</div>
+                    <div className="flex-1 min-w-0"><p className="text-sm font-medium text-ink truncate group-hover:text-accent">{v.title}</p>{v.description && <p className="text-2xs text-ink-muted truncate mt-0.5">{v.description}</p>}</div>
+                    {v.duration && <span className="text-2xs text-ink-muted flex-shrink-0">{v.duration}</span>}
+                  </button>
+                  {['instructor', 'admin', 'superAdmin'].includes(user?.role) && <button onClick={() => showViews(v)} className="btn-secondary btn-sm flex-shrink-0">Student views</button>}
+                </div>
               ))}
             </div>
           )}
@@ -171,6 +181,9 @@ export default function CourseDetailPage() {
             <button onClick={() => setRatingOpen(false)} className="btn-secondary">Cancel</button>
           </div>
         </div>
+      </Modal>
+      <Modal open={!!viewVideo} onClose={() => setViewVideo(null)} title={`Students who viewed ${viewVideo?.title || ''}`}>
+        {viewsLoading ? <div className="py-8 flex justify-center"><LoadingSpinner /></div> : viewsError ? <p className="py-8 text-center text-sm text-st-danger">{viewsError}</p> : viewRows.length === 0 ? <p className="py-8 text-center text-sm text-ink-muted">No students have viewed this video yet.</p> : <div className="divide-y divide-ui-border max-h-80 overflow-y-auto">{viewRows.map((row) => <div key={row.learner._id} className="py-3 flex items-center justify-between gap-3"><div><p className="text-sm font-medium text-ink">{row.learner.name}</p><p className="text-xs text-ink-muted">{row.learner.email}</p></div><div className="text-right text-xs text-ink-muted"><p>{row.views} view{row.views === 1 ? '' : 's'}</p><p>{new Date(row.lastViewedAt).toLocaleString()}</p></div></div>)}</div>}
       </Modal>
     </div>
   );

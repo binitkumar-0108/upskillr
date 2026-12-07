@@ -9,6 +9,7 @@ import ProtectedRoute from './components/layout/ProtectedRoute';
 // Auth
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
+import SuperAdminSetupPage from './pages/auth/SuperAdminSetupPage';
 
 // Dashboard router
 import DashboardRouter from './pages/DashboardRouter';
@@ -20,6 +21,7 @@ import CourseDetailPage from './pages/learner/CourseDetailPage';
 import LearningPage from './pages/learner/LearningPage';
 import MyCoursesPage from './pages/learner/MyCoursesPage';
 import ProfilePage from './pages/learner/ProfilePage';
+import CourseModulesPage from './pages/learner/CourseModulesPage';
 
 // Instructor
 import InstructorDashboard from './pages/instructor/InstructorDashboard';
@@ -61,11 +63,14 @@ function App() {
           {/* Public routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/setup/super-admin" element={<SuperAdminSetupPage />} />
 
           {/* Protected routes — all roles */}
           <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
             {/* Dashboard — role-based redirect */}
             <Route path="/dashboard" element={<DashboardRouter />} />
+            <Route path="/admin" element={<Navigate to="/dashboard/admin" replace />} />
+            <Route path="/superadmin" element={<Navigate to="/dashboard/superadmin" replace />} />
 
             {/* Learner dashboard */}
             <Route path="/dashboard/learner" element={
@@ -77,8 +82,13 @@ function App() {
             {/* Shared course pages — accessible by learner, instructor, admin, superAdmin */}
             <Route path="/courses" element={<CourseCatalogPage />} />
             <Route path="/courses/:id" element={<CourseDetailPage />} />
-            <Route path="/learn/:courseId" element={
+            <Route path="/courses/:id/modules" element={
               <ProtectedRoute roles={['learner']}>
+                <CourseModulesPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/learn/:courseId" element={
+              <ProtectedRoute roles={['learner', 'instructor', 'admin', 'superAdmin']}>
                 <LearningPage />
               </ProtectedRoute>
             } />

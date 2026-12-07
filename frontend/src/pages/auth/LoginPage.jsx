@@ -3,13 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { GraduationCap, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
-
-const QUICK = [
-  { label: 'Super Admin', email: 'super@upskillr.com',      password: 'super123'      },
-  { label: 'Admin',       email: 'admin@upskillr.com',      password: 'admin123'      },
-  { label: 'Instructor',  email: 'instructor@upskillr.com', password: 'instructor123' },
-  { label: 'Learner',     email: 'learner@upskillr.com',    password: 'learner123'    },
-];
+import { ROLE_HOME } from '../../constants/roles';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -22,18 +16,16 @@ export default function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    const res = login(email, password);
+    const res = await login(email, password);
     setLoading(false);
-    if (res.success) { toast.success(`Welcome, ${res.user.name}`); navigate(from, { replace: true }); }
+    if (res.success) {
+      toast.success(`Welcome, ${res.user.name}`);
+      navigate(from === '/dashboard' ? (ROLE_HOME[res.user.role] || '/dashboard') : from, { replace: true });
+    }
     else toast.error(res.message);
-  };
-
-  const quickLogin = (acc) => {
-    const res = login(acc.email, acc.password);
-    if (res.success) { navigate('/dashboard', { replace: true }); }
   };
 
   return (
@@ -51,29 +43,6 @@ export default function LoginPage() {
 
         {/* Card */}
         <div className="bg-pg-surface border border-ui-border rounded-lg shadow-surface">
-
-          {/* Quick login */}
-          <div className="px-6 pt-5 pb-4 border-b border-ui-border">
-            <p className="text-2xs font-semibold uppercase tracking-wider text-ink-muted mb-3">
-              Quick demo login
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {QUICK.map(acc => (
-                <button
-                  key={acc.label}
-                  type="button"
-                  onClick={() => quickLogin(acc)}
-                  className="text-left px-3 py-2.5 rounded border border-ui-border bg-pg-canvas
-                             hover:border-accent/40 hover:bg-accent-light transition-all group"
-                >
-                  <span className="block text-xs font-semibold text-ink group-hover:text-accent">
-                    {acc.label}
-                  </span>
-                  <span className="block text-2xs text-ink-muted mt-0.5 truncate">{acc.email}</span>
-                </button>
-              ))}
-            </div>
-          </div>
 
           {/* Manual form */}
           <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
@@ -107,6 +76,7 @@ export default function LoginPage() {
               Don't have an account?{' '}
               <Link to="/register" className="text-accent font-medium hover:underline">Create one</Link>
             </p>
+            <p className="text-xs text-ink-muted mt-2"><Link to="/setup/super-admin" className="hover:text-accent hover:underline">Initial Super Admin setup</Link></p>
           </div>
         </div>
       </div>

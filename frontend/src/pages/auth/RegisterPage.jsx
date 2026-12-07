@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { GraduationCap, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { ROLE_HOME } from '../../constants/roles';
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -13,13 +14,13 @@ export default function RegisterPage() {
 
   const handleChange = e => setForm(p => ({ ...p, [e.target.name]: e.target.value }));
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (form.password.length < 6) { toast.error('Password must be at least 6 characters'); return; }
     setLoading(true);
-    const res = register(form.name, form.email, form.password, form.role);
+    const res = await register(form.name, form.email, form.password, form.role);
     setLoading(false);
-    if (res.success) { toast.success(`Welcome, ${res.user.name}`); navigate('/dashboard', { replace: true }); }
+    if (res.success) { toast.success(`Welcome, ${res.user.name}`); navigate(ROLE_HOME[res.user.role] || '/dashboard', { replace: true }); }
     else toast.error(res.message);
   };
 

@@ -1,24 +1,25 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { courseService } from '../../api/courseService';
-import { videoService } from '../../api/videoService';
 import { useAuth } from '../../context/AuthContext';
 import VideoPlayer from '../../components/common/VideoPlayer';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { CheckCircle, Circle, ChevronLeft, ChevronRight, ArrowLeft, PanelRight } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { videoService } from '../../api/videoService';
 
 export default function LearningPage() {
   const { courseId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { isEnrolled, isVideoCompleted, markVideoComplete, getCourseProgress } = useAuth();
+  const { user, isEnrolled, isVideoCompleted, markVideoComplete, getCourseProgress } = useAuth();
 
   const [course, setCourse] = useState(null);
   const [videos, setVideos] = useState([]);
   const [currentVideo, setCurrentVideo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [playlistOpen, setPlaylistOpen] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     Promise.all([courseService.getById(courseId), videoService.getByCourse(courseId)])
@@ -27,13 +28,17 @@ export default function LearningPage() {
         const vid = searchParams.get('video');
         setCurrentVideo(v.find(x => x._id === vid) || v[0] || null);
       })
-      .catch(() => toast.error('Failed to load'))
+      .catch((err) => { setLoadError(err.response?.data?.message || 'Failed to load course videos'); toast.error('Failed to load'); })
       .finally(() => setLoading(false));
   }, [courseId]);
 
   useEffect(() => {
-    if (!loading && !isEnrolled(courseId)) navigate(`/courses/${courseId}`, { replace: true });
-  }, [loading, courseId]);
+    if (!loading && user?.role === 'learner' && !isEnrolled(courseId)) navigate(`/courses/${courseId}`, { replace: true });
+  }, [loading, courseId, user?.role]);
+
+  useEffect(() => {
+    if (user?.role === 'learner' && currentVideo) videoService.recordView(currentVideo._id).catch((err) => toast.error(err.response?.data?.message || 'Could not record video view'));
+  }, [currentVideo?._id, user?.role]);
 
   const selectVideo = v => { setCurrentVideo(v); setSearchParams({ video: v._id }); };
 
@@ -50,6 +55,7 @@ export default function LearningPage() {
   const doneCount  = videos.filter(v => isVideoCompleted(courseId, v._id)).length;
 
   if (loading) return <div className="flex justify-center py-32"><LoadingSpinner size="lg" /></div>;
+  if (loadError || !course) return <div className="page-chrome py-16 text-center text-sm text-st-danger">{loadError || 'Course not found'}</div>;
 
   return (
     /* Full-viewport layout — override page-chrome padding */

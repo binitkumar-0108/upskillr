@@ -70,7 +70,7 @@ export default function InstructorCoursesPage() {
                 <th>Course</th>
                 <th className="hidden sm:table-cell">Category</th>
                 <th>Status</th>
-                <th className="text-right">Actions</th>
+                <th className="text-right w-40">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -88,8 +88,8 @@ export default function InstructorCoursesPage() {
                       {c.isPublished ? 'Published' : 'Draft'}
                     </span>
                   </td>
-                  <td className="text-right" onClick={e=>e.stopPropagation()}>
-                    <div className="flex items-center justify-end gap-1">
+                  <td className="text-right whitespace-nowrap" onClick={e=>e.stopPropagation()}>
+                    <div className="flex items-center justify-end gap-1 min-w-36">
                       <button onClick={() => navigate(`/instructor/courses/${c._id}/build`)}
                         className="btn-ghost btn-sm flex items-center gap-1">
                         <Wrench className="w-3.5 h-3.5" /> Build

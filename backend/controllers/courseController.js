@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Course = require('../models/Course');
 const Video = require('../models/Video');
+const Enrollment = require('../models/Enrollment');
 
 /**
  * 1. getAllCourses
@@ -8,7 +9,8 @@ const Video = require('../models/Video');
  */
 const getAllCourses = async (req, res) => {
   try {
-    const courses = await Course.find({ isPublished: true }).sort({ createdAt: -1 });
+    const query = req.user.role === 'learner' ? { isPublished: true } : req.user.role === 'instructor' ? { instructor: req.user._id } : {};
+    const courses = await Course.find(query).sort({ createdAt: -1 });
     return res.status(200).json(courses);
   } catch (error) {
     return res.status(500).json({ message: error.message || 'Server error' });
@@ -31,6 +33,8 @@ const getCourseById = async (req, res) => {
     if (!course) {
       return res.status(404).json({ message: 'Course not found' });
     }
+
+    if (req.user.role === 'learner' && !course.isPublished) return res.status(404).json({ message: 'Course not found' });
 
     return res.status(200).json(course);
   } catch (error) {
@@ -55,6 +59,7 @@ const createCourse = async (req, res) => {
       description: description ? description.trim() : '',
       category: category ? category.trim() : '',
       isPublished: true,
+      instructor: req.user._id,
     });
 
     await course.save();
@@ -80,9 +85,13 @@ const deleteCourse = async (req, res) => {
     if (!course) {
       return res.status(404).json({ message: 'Course not found' });
     }
+    if (req.user.role === 'instructor' && String(course.instructor) !== String(req.user._id)) return res.status(403).json({ message: 'You can only delete your own courses' });
 
     // Cascade delete all videos belonging to this course
     const deleteResult = await Video.deleteMany({ course: id });
+    await Enrollment.deleteMany({ course: id });
+    const VideoView = require('../models/VideoView');
+    await VideoView.deleteMany({ course: id });
     const deletedCount = deleteResult.deletedCount || 0;
 
     // Delete the course itself

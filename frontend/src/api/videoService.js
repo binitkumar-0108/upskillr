@@ -17,4 +17,6 @@ export const videoService = {
 
   // DELETE /api/videos/:id
   remove: (id) => api.delete(`/videos/${id}`).then((r) => r.data),
+  recordView: (id) => api.post(`/videos/${id}/views`).then((r) => r.data),
+  getViews: (id) => api.get(`/videos/${id}/views`).then((r) => r.data),
 };

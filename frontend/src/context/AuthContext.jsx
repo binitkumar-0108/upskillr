@@ -1,41 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-
-// Demo accounts — since backend has no auth endpoints, role-based auth is handled client-side.
-// Each account carries a role; courses/videos still use the real backend API.
-const DEMO_ACCOUNTS = [
-  {
-    _id: 'superadmin-001',
-    name: 'Super Admin',
-    email: 'super@upskillr.com',
-    password: 'super123',
-    role: 'superAdmin',
-    profileImage: '',
-  },
-  {
-    _id: 'admin-001',
-    name: 'Institute Admin',
-    email: 'admin@upskillr.com',
-    password: 'admin123',
-    role: 'admin',
-    profileImage: '',
-  },
-  {
-    _id: 'instructor-001',
-    name: 'Alex Instructor',
-    email: 'instructor@upskillr.com',
-    password: 'instructor123',
-    role: 'instructor',
-    profileImage: '',
-  },
-  {
-    _id: 'learner-001',
-    name: 'Jamie Learner',
-    email: 'learner@upskillr.com',
-    password: 'learner123',
-    role: 'learner',
-    profileImage: '',
-  },
-];
+import api from '../api/axiosInstance';
+import { courseService } from '../api/courseService';
 
 const AuthContext = createContext(null);
 
@@ -75,6 +40,15 @@ export function AuthProvider({ children }) {
   });
 
   useEffect(() => {
+    if (!user || user.role !== 'learner') { setEnrollments({}); return; }
+    courseService.getMyEnrollments().then((rows) => {
+      const next = {};
+      rows.forEach(({ course, enrolledAt }) => { if (course?._id) next[`${user._id}_${course._id}`] = { enrolledAt, status: 'active' }; });
+      setEnrollments(next);
+    }).catch(() => {});
+  }, [user?._id, user?.role]);
+
+  useEffect(() => {
     localStorage.setItem(ENROLLMENTS_KEY, JSON.stringify(enrollments));
   }, [enrollments]);
 
@@ -86,35 +60,31 @@ export function AuthProvider({ children }) {
     localStorage.setItem(RATINGS_KEY, JSON.stringify(ratings));
   }, [ratings]);
 
-  const login = (email, password) => {
-    const found = DEMO_ACCOUNTS.find(
-      (a) => a.email.toLowerCase() === email.toLowerCase() && a.password === password
-    );
-    if (!found) return { success: false, message: 'Invalid email or password' };
-    const { password: _pw, ...safe } = found;
-    safe.token = `demo-token-${safe._id}`;
-    setUser(safe);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
-    return { success: true, user: safe };
+  const login = async (email, password) => {
+    try {
+      const { data } = await api.post('/auth/login', { email, password });
+      const safe = { ...data.user, token: data.token };
+      setUser(safe); localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
+      return { success: true, user: safe };
+    } catch (error) { return { success: false, message: error.response?.data?.message || 'Unable to sign in' }; }
   };
 
-  const register = (name, email, password, role = 'learner') => {
-    const existing = DEMO_ACCOUNTS.find((a) => a.email.toLowerCase() === email.toLowerCase());
-    if (existing) return { success: false, message: 'Email already registered' };
-    const allowedRoles = ['learner', 'instructor'];
-    const assignedRole = allowedRoles.includes(role) ? role : 'learner';
-    const newUser = {
-      _id: `user-${Date.now()}`,
-      name,
-      email,
-      role: assignedRole,
-      profileImage: '',
-      token: `demo-token-${Date.now()}`,
-    };
-    DEMO_ACCOUNTS.push({ ...newUser, password });
-    setUser(newUser);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser));
-    return { success: true, user: newUser };
+  const register = async (name, email, password, role = 'learner') => {
+    try {
+      const { data } = await api.post('/auth/register', { name, email, password, role });
+      const safe = { ...data.user, token: data.token };
+      setUser(safe); localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
+      return { success: true, user: safe };
+    } catch (error) { return { success: false, message: error.response?.data?.message || 'Unable to create account' }; }
+  };
+
+  const setupSuperAdmin = async (name, email, password, setupKey) => {
+    try {
+      const { data } = await api.post('/auth/bootstrap-superadmin', { name, email, password, setupKey });
+      const safe = { ...data.user, token: data.token };
+      setUser(safe); localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
+      return { success: true, user: safe };
+    } catch (error) { return { success: false, message: error.response?.data?.message || 'Unable to set up Super Admin' }; }
   };
 
   const logout = () => {
@@ -129,8 +99,9 @@ export function AuthProvider({ children }) {
     return !!enrollments[key];
   };
 
-  const enroll = (courseId) => {
-    if (!user) return;
+  const enroll = async (courseId) => {
+    if (!user || user.role !== 'learner') return;
+    await courseService.enroll(courseId);
     const key = `${user._id}_${courseId}`;
     setEnrollments((prev) => ({ ...prev, [key]: { enrolledAt: new Date().toISOString(), status: 'active' } }));
   };
@@ -187,6 +158,7 @@ export function AuthProvider({ children }) {
         user,
         login,
         register,
+        setupSuperAdmin,
         logout,
         isEnrolled,
         enroll,
@@ -197,7 +169,6 @@ export function AuthProvider({ children }) {
         getRating,
         submitRating,
         getCourseRatings,
-        demoAccounts: DEMO_ACCOUNTS.map(({ password: _, ...rest }) => rest),
       }}
     >
       {children}

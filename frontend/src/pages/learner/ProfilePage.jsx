@@ -5,13 +5,6 @@ import toast from 'react-hot-toast';
 
 const ROLE_LABELS = { learner:'Learner', instructor:'Instructor', admin:'Admin', superAdmin:'Super Admin' };
 
-const DEMO_CREDS = [
-  { role:'Super Admin', email:'super@upskillr.com',      pass:'super123'      },
-  { role:'Admin',       email:'admin@upskillr.com',      pass:'admin123'      },
-  { role:'Instructor',  email:'instructor@upskillr.com', pass:'instructor123' },
-  { role:'Learner',     email:'learner@upskillr.com',    pass:'learner123'    },
-];
-
 export default function ProfilePage() {
   const { user } = useAuth();
   const [editing, setEditing] = useState(false);
@@ -76,25 +69,6 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Demo credentials reference */}
-        <div className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-ui-border">
-            <h3 className="text-sm font-semibold text-ink">Demo Credentials</h3>
-            <p className="text-xs text-ink-muted mt-0.5">For testing different roles</p>
-          </div>
-          <table className="data-table">
-            <thead><tr><th>Role</th><th>Email</th><th>Password</th></tr></thead>
-            <tbody>
-              {DEMO_CREDS.map(c => (
-                <tr key={c.role}>
-                  <td className="font-medium">{c.role}</td>
-                  <td className="font-mono text-xs text-ink-secondary">{c.email}</td>
-                  <td className="font-mono text-xs text-ink-secondary">{c.pass}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </div>
     </div>
   );

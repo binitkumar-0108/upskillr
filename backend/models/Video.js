@@ -31,6 +31,7 @@ const videoSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    module: { type: mongoose.Schema.Types.ObjectId },
     addedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
