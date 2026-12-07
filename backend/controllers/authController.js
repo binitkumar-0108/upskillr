@@ -5,7 +5,7 @@ const User = require('../models/User');
 const SetupState = require('../models/SetupState');
 
 const issueSession = (user) => ({
-  user: { _id: user._id, name: user.name, email: user.email, role: user.role, profileImage: '' },
+  user: { _id: user._id, name: user.name, email: user.email, role: user.role, verificationStatus: user.verificationStatus, profileImage: '' },
   token: jwt.sign({ id: user._id }, process.env.JWT_SECRET || 'upskillr-development-secret', { expiresIn: '7d' }),
 });
 

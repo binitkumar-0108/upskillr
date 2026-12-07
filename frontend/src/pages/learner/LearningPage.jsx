@@ -4,6 +4,7 @@ import { courseService } from '../../api/courseService';
 import { useAuth } from '../../context/AuthContext';
 import VideoPlayer from '../../components/common/VideoPlayer';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import VideoPublisher from '../../components/common/VideoPublisher';
 import { CheckCircle, Circle, ChevronLeft, ChevronRight, ArrowLeft, PanelRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { videoService } from '../../api/videoService';
@@ -42,12 +43,16 @@ export default function LearningPage() {
 
   const selectVideo = v => { setCurrentVideo(v); setSearchParams({ video: v._id }); };
 
-  const handleComplete = () => {
+  const handleComplete = async () => {
     if (!currentVideo) return;
-    markVideoComplete(courseId, currentVideo._id);
-    toast.success('Marked as complete');
-    const idx = videos.findIndex(v => v._id === currentVideo._id);
-    if (idx < videos.length - 1) selectVideo(videos[idx + 1]);
+    try {
+      await markVideoComplete(courseId, currentVideo._id);
+      toast.success('Marked as complete');
+      const idx = videos.findIndex(v => v._id === currentVideo._id);
+      if (idx < videos.length - 1) selectVideo(videos[idx + 1]);
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Could not save lesson progress');
+    }
   };
 
   const currentIdx = videos.findIndex(v => v._id === currentVideo?._id);
@@ -93,6 +98,7 @@ export default function LearningPage() {
 
                 <div className="bg-pg-surface border border-ui-border rounded-lg p-4">
                   <h2 className="text-base font-semibold text-ink">{currentVideo.title}</h2>
+                  <VideoPublisher addedBy={currentVideo.addedBy} className="text-xs text-ink-muted mt-1" />
                   {currentVideo.description && (
                     <p className="text-sm text-ink-secondary mt-1">{currentVideo.description}</p>
                   )}
@@ -105,7 +111,7 @@ export default function LearningPage() {
                     <ChevronLeft className="w-4 h-4" /> Previous
                   </button>
 
-                  <button onClick={handleComplete}
+                  {user?.role === 'learner' && <button onClick={handleComplete}
                     className={`btn-sm flex items-center gap-1.5 font-semibold rounded px-5 py-2 transition-all ${
                       isVideoCompleted(courseId, currentVideo._id)
                         ? 'bg-st-success-b text-st-success border border-st-success/20'
@@ -113,7 +119,7 @@ export default function LearningPage() {
                     }`}>
                     <CheckCircle className="w-4 h-4" />
                     {isVideoCompleted(courseId, currentVideo._id) ? 'Completed ✓' : 'Mark Complete & Next'}
-                  </button>
+                  </button>}
 
                   <button onClick={() => currentIdx < videos.length - 1 && selectVideo(videos[currentIdx + 1])}
                     disabled={currentIdx === videos.length - 1}
@@ -136,7 +142,7 @@ export default function LearningPage() {
               <p className="text-2xs text-ink-muted mt-0.5">{doneCount} of {videos.length} done</p>
             </div>
             <div>
-              {videos.map((v, i) => {
+              {videos.map((v) => {
                 const done   = isVideoCompleted(courseId, v._id);
                 const active = v._id === currentVideo?._id;
                 return (

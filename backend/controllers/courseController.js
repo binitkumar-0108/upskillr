@@ -2,6 +2,9 @@ const mongoose = require('mongoose');
 const Course = require('../models/Course');
 const Video = require('../models/Video');
 const Enrollment = require('../models/Enrollment');
+const LessonProgress = require('../models/LessonProgress');
+const CourseRating = require('../models/CourseRating');
+const User = require('../models/User');
 
 /**
  * 1. getAllCourses
@@ -9,9 +12,17 @@ const Enrollment = require('../models/Enrollment');
  */
 const getAllCourses = async (req, res) => {
   try {
-    const query = req.user.role === 'learner' ? { isPublished: true } : req.user.role === 'instructor' ? { instructor: req.user._id } : {};
-    const courses = await Course.find(query).sort({ createdAt: -1 });
-    return res.status(200).json(courses);
+    let query = req.user.role === 'instructor' ? { instructor: req.user._id } : {};
+    if (req.user.role === 'learner') {
+      const verifiedInstructors = await User.find({ role: 'instructor', verificationStatus: 'verified', isActive: { $ne: false } }).distinct('_id');
+      query = { isPublished: true, instructor: { $in: verifiedInstructors } };
+    }
+    let courseQuery = Course.find(query).sort({ createdAt: -1 });
+    if (['admin', 'superAdmin'].includes(req.user.role)) courseQuery = courseQuery.populate('instructor', 'name role verificationStatus');
+    const courses = await courseQuery;
+    const videoCounts = await Video.aggregate([{ $match: { course: { $in: courses.map((course) => course._id) } } }, { $group: { _id: '$course', count: { $sum: 1 } } }]);
+    const counts = new Map(videoCounts.map((item) => [String(item._id), item.count]));
+    return res.status(200).json(courses.map((course) => ({ ...course.toObject(), videoCount: counts.get(String(course._id)) || 0 })));
   } catch (error) {
     return res.status(500).json({ message: error.message || 'Server error' });
   }
@@ -29,12 +40,17 @@ const getCourseById = async (req, res) => {
       return res.status(404).json({ message: 'Course not found' });
     }
 
-    const course = await Course.findById(id);
+    let courseQuery = Course.findById(id);
+    if (['admin', 'superAdmin'].includes(req.user.role)) courseQuery = courseQuery.populate('instructor', 'name role verificationStatus');
+    const course = await courseQuery;
     if (!course) {
       return res.status(404).json({ message: 'Course not found' });
     }
 
-    if (req.user.role === 'learner' && !course.isPublished) return res.status(404).json({ message: 'Course not found' });
+    if (req.user.role === 'learner') {
+      const enrolled = await Enrollment.exists({ learner: req.user._id, course: course._id });
+      if (!enrolled && (!course.isPublished || !await User.exists({ _id: course.instructor, role: 'instructor', verificationStatus: 'verified', isActive: { $ne: false } }))) return res.status(404).json({ message: 'Course not found' });
+    }
 
     return res.status(200).json(course);
   } catch (error) {
@@ -44,7 +60,7 @@ const getCourseById = async (req, res) => {
 
 /**
  * 3. createCourse
- * Creates a new Course with isPublished set to true by default.
+ * Creates a new Course as a draft so an instructor can review it before publishing.
  */
 const createCourse = async (req, res) => {
   try {
@@ -58,7 +74,7 @@ const createCourse = async (req, res) => {
       title: title.trim(),
       description: description ? description.trim() : '',
       category: category ? category.trim() : '',
-      isPublished: true,
+      isPublished: false,
       instructor: req.user._id,
     });
 
@@ -67,6 +83,53 @@ const createCourse = async (req, res) => {
   } catch (error) {
     return res.status(500).json({ error: error.message || 'Server error', message: error.message || 'Server error' });
   }
+};
+
+const updateCourse = async (req, res) => {
+  try {
+    const body = req.body || {};
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ message: 'Course not found' });
+    const course = await Course.findOne({ _id: req.params.id, instructor: req.user._id });
+    if (!course) return res.status(404).json({ message: 'Course not found' });
+    if (Object.prototype.hasOwnProperty.call(body, 'isPublished')) return res.status(400).json({ message: 'Use the course publish endpoint to change publication status' });
+
+    if (body.title !== undefined) {
+      if (typeof body.title !== 'string' || !body.title.trim()) return res.status(400).json({ message: 'Course title is required' });
+      course.title = body.title.trim();
+    }
+    if (body.description !== undefined) {
+      if (typeof body.description !== 'string') return res.status(400).json({ message: 'Course description must be text' });
+      course.description = body.description.trim();
+    }
+    if (body.category !== undefined) {
+      if (typeof body.category !== 'string') return res.status(400).json({ message: 'Course category must be text' });
+      course.category = body.category.trim();
+    }
+    if (body.modules !== undefined) {
+      if (!Array.isArray(body.modules) || body.modules.some((module) => !module || typeof module.title !== 'string' || !module.title.trim())) return res.status(400).json({ message: 'Every module needs a name' });
+      course.modules = body.modules.map((module, index) => ({ ...(module._id ? { _id: module._id } : {}), title: module.title.trim(), order: index }));
+      const validModuleIds = new Set(course.modules.map((module) => String(module._id)));
+      await Video.updateMany({ course: course._id, module: { $nin: [...validModuleIds] } }, { $unset: { module: 1 } });
+    }
+    await course.save();
+    return res.json(course);
+  } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
+};
+
+const setCoursePublication = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ message: 'Course not found' });
+    if (typeof req.body?.isPublished !== 'boolean') return res.status(400).json({ message: 'isPublished must be true or false' });
+    const course = await Course.findById(req.params.id);
+    if (!course) return res.status(404).json({ message: 'Course not found' });
+    if (req.user.role === 'instructor' && String(course.instructor) !== String(req.user._id)) return res.status(403).json({ message: 'You can only publish your own courses' });
+    if (course.isPublished !== req.body.isPublished) {
+      course.isPublished = req.body.isPublished;
+      course.publicationHistory.push({ isPublished: req.body.isPublished, changedBy: req.user._id });
+      await course.save();
+    }
+    return res.json(course);
+  } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
 };
 
 /**
@@ -90,6 +153,8 @@ const deleteCourse = async (req, res) => {
     // Cascade delete all videos belonging to this course
     const deleteResult = await Video.deleteMany({ course: id });
     await Enrollment.deleteMany({ course: id });
+    await LessonProgress.deleteMany({ course: id });
+    await CourseRating.deleteMany({ course: id });
     const VideoView = require('../models/VideoView');
     await VideoView.deleteMany({ course: id });
     const deletedCount = deleteResult.deletedCount || 0;
@@ -109,5 +174,7 @@ module.exports = {
   getAllCourses,
   getCourseById,
   createCourse,
+  updateCourse,
+  setCoursePublication,
   deleteCourse,
 };

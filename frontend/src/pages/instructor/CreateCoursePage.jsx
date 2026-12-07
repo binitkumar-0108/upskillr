@@ -34,7 +34,7 @@ export default function CreateCoursePage() {
           <ArrowLeft className="w-4 h-4" /> Back to courses
         </button>
         <h1 className="page-title">New Course</h1>
-        <p className="text-sm text-ink-secondary mt-0.5">Fill in the details — you'll add videos next</p>
+      <p className="text-sm text-ink-secondary mt-0.5">Create a draft, add your course content, then publish when it is ready.</p>
       </div>
 
       <div className="max-w-xl">
@@ -63,7 +63,7 @@ export default function CreateCoursePage() {
 
           <div className="flex gap-3 pt-2 border-t border-ui-border">
             <button type="submit" disabled={loading} className="btn-primary">
-              {loading ? 'Creating…' : 'Create Course & Add Videos →'}
+              {loading ? 'Creating…' : 'Create Draft & Add Videos →'}
             </button>
             <button type="button" onClick={() => navigate('/instructor/courses')} className="btn-secondary">
               Cancel

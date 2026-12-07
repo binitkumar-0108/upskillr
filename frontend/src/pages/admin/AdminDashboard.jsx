@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Activity as ActivityIcon } from 'lucide-react';
 import { courseService } from '../../api/courseService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import InstructorVerificationPanel from '../../components/admin/InstructorVerificationPanel';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const dateLabel = (date) => new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -39,5 +40,10 @@ export default function AdminDashboard() {
         <section className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden"><header className="flex items-center justify-between px-5 py-3.5 border-b border-ui-border"><h2 className="text-sm font-semibold text-ink">Courses</h2><Link to="/admin/courses" className="text-xs text-accent hover:underline">View all →</Link></header><div className="divide-y divide-ui-border">{summary.recentCourses.length === 0 ? <p className="px-5 py-8 text-center text-sm text-ink-muted">No courses yet</p> : summary.recentCourses.slice(0, 4).map((course) => <div key={course._id} className="flex items-center justify-between px-5 py-3 gap-2"><p className="text-sm text-ink font-medium truncate">{course.title}</p><span className={course.isPublished ? 'badge badge-green flex-shrink-0' : 'badge badge-yellow flex-shrink-0'}>{course.isPublished ? 'Published' : 'Draft'}</span></div>)}</div></section>
       </div>
     </div>
+    <section className="mt-6 bg-pg-surface border border-ui-border rounded-lg overflow-hidden">
+      <header className="flex items-center justify-between px-5 py-3.5 border-b border-ui-border"><div className="flex items-center gap-2"><ActivityIcon className="w-4 h-4 text-ink-secondary" /><h2 className="text-sm font-semibold text-ink">Recent platform activity</h2></div><Link to="/admin/activity" className="text-xs text-accent hover:underline">Activity view</Link></header>
+      {summary.activity.length === 0 ? <p className="px-5 py-8 text-center text-sm text-ink-muted">No recent platform activity.</p> : <div className="divide-y divide-ui-border">{summary.activity.map((item) => <div key={item.id} className="px-5 py-3 flex items-center justify-between gap-4"><p className="text-sm text-ink">{item.text}</p><time className="text-2xs text-ink-muted whitespace-nowrap">{dateLabel(item.at)}</time></div>)}</div>}
+    </section>
+    <div className="mt-6"><InstructorVerificationPanel /></div>
   </div>;
 }

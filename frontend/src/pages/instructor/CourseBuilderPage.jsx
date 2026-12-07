@@ -4,6 +4,7 @@ import { courseService } from '../../api/courseService';
 import { videoService } from '../../api/videoService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import Modal from '../../components/common/Modal';
+import VideoPublisher from '../../components/common/VideoPublisher';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { ArrowLeft, Plus, Trash2, Edit2, Layers, Video, GripVertical, Save } from 'lucide-react';
@@ -29,6 +30,10 @@ export default function CourseBuilderPage() {
   const [viewRows, setViewRows] = useState([]);
   const [viewsLoading, setViewsLoading] = useState(false);
   const [viewsError, setViewsError] = useState('');
+  const [editCourseOpen, setEditCourseOpen] = useState(false);
+  const [courseForm, setCourseForm] = useState({ title: '', description: '', category: '' });
+  const [savingCourse, setSavingCourse] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -65,6 +70,27 @@ export default function CourseBuilderPage() {
     if (!moduleTitle.trim()) return toast.error('Module name is required');
     try { await saveMods(modules.map(m => m._id === editingModule._id ? { ...m, title: moduleTitle.trim() } : m)); setEditingModule(null); toast.success('Module updated'); }
     catch (err) { toast.error(err.response?.data?.message || 'Failed to update module'); }
+  };
+
+  const handleSaveCourse = async () => {
+    if (!courseForm.title.trim()) return toast.error('Course title is required');
+    setSavingCourse(true);
+    try {
+      const saved = await courseService.update(courseId, { title: courseForm.title.trim(), description: courseForm.description.trim(), category: courseForm.category.trim() });
+      setCourse(saved); setEditCourseOpen(false); toast.success('Course details updated');
+    } catch (err) { toast.error(err.response?.data?.message || 'Could not update course details'); }
+    finally { setSavingCourse(false); }
+  };
+
+  const handlePublicationToggle = async () => {
+    if (course.isPublished && !window.confirm('Unpublish this course? New students will not find or enroll in it; current learners keep access.')) return;
+    setPublishing(true);
+    try {
+      const saved = await courseService.setPublished(courseId, !course.isPublished);
+      setCourse(saved);
+      toast.success(saved.isPublished ? 'Course published' : 'Course unpublished');
+    } catch (err) { toast.error(err.response?.data?.message || 'Could not update course publication'); }
+    finally { setPublishing(false); }
   };
 
   const handleShowViews = async video => {
@@ -125,8 +151,11 @@ export default function CourseBuilderPage() {
               {course.category && <><span className="font-medium">{course.category}</span> · </>}
               {videos.length} video{videos.length!==1?'s':''} · {modules.length} module{modules.length!==1?'s':''}
             </p>
+            <span className={`badge mt-2 inline-flex ${course.isPublished ? 'badge-green' : 'badge-yellow'}`}>{course.isPublished ? 'Published' : 'Draft'}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button onClick={() => { setCourseForm({ title: course.title, description: course.description || '', category: course.category || '' }); setEditCourseOpen(true); }} className="btn-secondary btn-sm"><Edit2 className="w-3.5 h-3.5" /> Edit details</button>
+            <button onClick={handlePublicationToggle} disabled={publishing} className={course.isPublished ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}>{publishing ? 'Saving…' : course.isPublished ? 'Unpublish' : 'Publish course'}</button>
             <button onClick={() => setAddVideoOpen(true)} className="btn-primary">
               <Plus className="w-4 h-4" /> Add Video
             </button>
@@ -172,6 +201,7 @@ export default function CourseBuilderPage() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-ink truncate">{v.title}</p>
                       {v.description && <p className="text-2xs text-ink-muted truncate mt-0.5">{v.description}</p>}
+                      <VideoPublisher addedBy={v.addedBy} />
                     </div>
                     {modules.length > 0 && (
                       <select
@@ -251,6 +281,15 @@ export default function CourseBuilderPage() {
           )}
         </div>
       </div>
+
+      <Modal open={editCourseOpen} onClose={() => setEditCourseOpen(false)} title="Edit Course Details">
+        <div className="space-y-4">
+          <label className="field-group"><span className="field-label">Course title *</span><input className="field" value={courseForm.title} onChange={(event) => setCourseForm((form) => ({ ...form, title: event.target.value }))} /></label>
+          <label className="field-group"><span className="field-label">Description</span><textarea className="field resize-none h-28" value={courseForm.description} onChange={(event) => setCourseForm((form) => ({ ...form, description: event.target.value }))} /></label>
+          <label className="field-group"><span className="field-label">Category</span><input className="field" value={courseForm.category} onChange={(event) => setCourseForm((form) => ({ ...form, category: event.target.value }))} /></label>
+          <div className="flex gap-3"><button onClick={handleSaveCourse} disabled={savingCourse} className="btn-primary flex-1">{savingCourse ? 'Saving…' : 'Save details'}</button><button onClick={() => setEditCourseOpen(false)} className="btn-secondary">Cancel</button></div>
+        </div>
+      </Modal>
 
       {/* Add Video Modal */}
       <Modal open={addVideoOpen} onClose={() => setAddVideoOpen(false)} title="Add Video">

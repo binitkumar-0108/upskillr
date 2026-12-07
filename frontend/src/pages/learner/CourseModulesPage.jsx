@@ -6,6 +6,7 @@ import { courseService } from '../../api/courseService';
 import { videoService } from '../../api/videoService';
 import { useAuth } from '../../context/AuthContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import VideoPublisher from '../../components/common/VideoPublisher';
 
 export default function CourseModulesPage() {
   const { id } = useParams();
@@ -30,7 +31,7 @@ export default function CourseModulesPage() {
   const ungrouped = videos.filter((video) => !modules.some((m) => String(m._id) === String(video.module)));
   if (loading) return <div className="flex justify-center py-32"><LoadingSpinner size="lg" /></div>;
   if (error || !course) return <div className="page-chrome py-16 text-center"><p className="text-sm text-st-danger mb-4">{error || 'Course not found'}</p><Link to="/my-courses" className="btn-secondary">Back to courses</Link></div>;
-  const renderVideo = (video) => <button key={video._id} onClick={() => enrolled && navigate(`/learn/${id}?video=${video._id}`)} disabled={!enrolled} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-pg-canvas disabled:opacity-55"><Play className="w-4 h-4 text-accent flex-shrink-0" /><span className="text-sm text-ink flex-1">{video.title}</span><span className="text-xs text-ink-muted">{enrolled ? 'Play' : 'Enroll to play'}</span></button>;
+  const renderVideo = (video) => <button key={video._id} onClick={() => enrolled && navigate(`/learn/${id}?video=${video._id}`)} disabled={!enrolled} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-pg-canvas disabled:opacity-55"><Play className="w-4 h-4 text-accent flex-shrink-0" /><span className="text-sm text-ink flex-1">{video.title}<VideoPublisher addedBy={video.addedBy} /></span><span className="text-xs text-ink-muted">{enrolled ? 'Play' : 'Enroll to play'}</span></button>;
   return <div className="page-chrome animate-fade-in">
     <button onClick={() => navigate(`/courses/${id}`)} className="btn-ghost btn-sm flex items-center gap-1.5 mb-4 -ml-2"><ArrowLeft className="w-4 h-4" /> Course details</button>
     <div className="page-header"><div><p className="breadcrumb">Student learning</p><h1 className="page-title">{course.title} modules</h1><p className="text-sm text-ink-secondary mt-1">{modules.length} module{modules.length === 1 ? '' : 's'} · {videos.length} video{videos.length === 1 ? '' : 's'}</p></div>{enrolled ? <Link to={`/learn/${id}`} className="btn-primary"><Play className="w-4 h-4" /> Continue learning</Link> : <button onClick={handleEnroll} className="btn-primary">Enroll to access videos</button>}</div>

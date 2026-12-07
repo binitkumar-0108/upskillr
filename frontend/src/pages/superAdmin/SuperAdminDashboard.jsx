@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { courseService } from '../../api/courseService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { ArrowRight } from 'lucide-react';
+import InstructorVerificationPanel from '../../components/admin/InstructorVerificationPanel';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const dateLabel = (date) => new Date(date).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -35,5 +36,6 @@ export default function SuperAdminDashboard() {
       </div>
       <section className="lg:col-span-3 bg-pg-surface border border-ui-border rounded-lg overflow-hidden"><header className="flex items-center justify-between px-5 py-3.5 border-b border-ui-border"><h2 className="text-sm font-semibold text-ink">Recently created courses</h2><Link to="/superadmin/courses" className="text-xs text-accent hover:underline">All courses <ArrowRight className="inline w-3 h-3" /></Link></header>{summary.recentCourses.length === 0 ? <p className="p-8 text-center text-sm text-ink-muted">No courses have been created yet.</p> : <div className="divide-y divide-ui-border">{summary.recentCourses.map((c) => <div key={c._id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium text-ink">{c.title}</p><p className="text-xs text-ink-muted">{c.instructor?.name || 'Unknown instructor'} · {c.category || 'Uncategorized'}</p></div><span className={c.isPublished ? 'badge badge-green' : 'badge badge-yellow'}>{c.isPublished ? 'Published' : 'Draft'}</span></div>)}</div>}</section>
     </div>
+    <div className="mt-6"><InstructorVerificationPanel /></div>
   </div>;
 }

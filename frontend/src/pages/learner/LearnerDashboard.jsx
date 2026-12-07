@@ -4,24 +4,41 @@ import { useAuth } from '../../context/AuthContext';
 import { courseService } from '../../api/courseService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import CourseCard from '../../components/common/CourseCard';
+import { videoService } from '../../api/videoService';
 import { BookOpen, ArrowRight, CheckCircle } from 'lucide-react';
 
 export default function LearnerDashboard() {
-  const { user, getMyEnrollments, getCourseProgress } = useAuth();
+  const { user, getCourseProgress } = useAuth();
   const [courses, setCourses] = useState([]);
+  const [enrolledCourses, setEnrolledCourses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    courseService.getAll().then(setCourses).finally(() => setLoading(false));
+    let active = true;
+    Promise.all([courseService.getAll(), courseService.getMyEnrollments()])
+      .then(async ([availableCourses, enrollmentRows]) => {
+        if (!active) return;
+        setCourses(availableCourses);
+        const availableById = new Map(availableCourses.map((course) => [course._id, course]));
+        const enrolled = await Promise.all(enrollmentRows.filter((row) => row.course?._id).map(async ({ course }) => {
+          const discoverableCourse = availableById.get(course._id);
+          const videoCount = discoverableCourse?.videoCount ?? (await videoService.getByCourse(course._id).catch(() => [])).length;
+          return { ...course, videoCount };
+        }));
+        if (active) setEnrolledCourses(enrolled);
+      })
+      .catch((err) => { if (active) setLoadError(err.response?.data?.message || 'Could not load your learning dashboard'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
-  const enrollments    = getMyEnrollments();
-  const enrolledIds    = new Set(enrollments.map(e => e.courseId));
-  const enrolledCourses = courses.filter(c => enrolledIds.has(c._id));
-  const completed      = enrolledCourses.filter(c => getCourseProgress(c._id, 10) === 100).length;
-  const inProgress     = enrolledCourses.filter(c => { const p = getCourseProgress(c._id, 10); return p > 0 && p < 100; }).length;
+  const enrolledIds    = new Set(enrolledCourses.map(course => course._id));
+  const completed      = enrolledCourses.filter(c => getCourseProgress(c._id, c.videoCount || 0) === 100).length;
+  const inProgress     = enrolledCourses.filter(c => { const p = getCourseProgress(c._id, c.videoCount || 0); return p > 0 && p < 100; }).length;
 
   if (loading) return <div className="flex justify-center py-32"><LoadingSpinner size="lg" /></div>;
+  if (loadError) return <div className="page-chrome py-16 text-center"><p className="text-sm text-st-danger">{loadError}</p></div>;
 
   return (
     <div className="page-chrome animate-fade-in">
@@ -34,10 +51,10 @@ export default function LearnerDashboard() {
       </div>
 
       {/* Summary strip */}
-      {enrollments.length > 0 && (
+      {enrolledCourses.length > 0 && (
         <div className="bg-pg-surface border border-ui-border rounded-lg p-5 mb-6 flex flex-wrap gap-8">
           <div>
-            <p className="text-3xl font-bold text-ink">{enrollments.length}</p>
+            <p className="text-3xl font-bold text-ink">{enrolledCourses.length}</p>
             <p className="text-xs text-ink-secondary mt-0.5">Courses enrolled</p>
           </div>
           <div className="w-px bg-border self-stretch" />
@@ -66,7 +83,7 @@ export default function LearnerDashboard() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {enrolledCourses.slice(0, 3).map(c => (
-              <CourseCard key={c._id} course={c} enrolled progress={getCourseProgress(c._id, 10)} />
+              <CourseCard key={c._id} course={c} enrolled progress={getCourseProgress(c._id, c.videoCount || 0)} />
             ))}
           </div>
         </div>
@@ -87,7 +104,7 @@ export default function LearnerDashboard() {
           <div className="bg-pg-surface border border-ui-border rounded-lg">
             <div className="empty-state">
               <BookOpen className="empty-state-icon" />
-              <p className="empty-state-title">No courses available yet</p>
+              <p className="empty-state-title">{enrolledCourses.length > 0 ? 'No additional courses available' : 'No courses available yet'}</p>
             </div>
           </div>
         ) : (

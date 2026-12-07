@@ -4,6 +4,8 @@ const Course = require('../models/Course');
 const { extractYouTubeId, getThumbnailUrl } = require('../utils/youtube');
 const Enrollment = require('../models/Enrollment');
 const VideoView = require('../models/VideoView');
+const LessonProgress = require('../models/LessonProgress');
+const User = require('../models/User');
 
 /**
  * 1. getVideosByCourse
@@ -17,9 +19,10 @@ const getVideosByCourse = async (req, res) => {
       return res.status(400).json({ message: 'Invalid course ID' });
     }
 
-    const videos = await Video.find({ course: courseId }).sort({ order: 1 });
-    const course = await Course.findById(courseId).select('modules');
+    const videos = await Video.find({ course: courseId }).populate('addedBy', 'name role').sort({ order: 1 });
+    const course = await Course.findById(courseId).select('modules instructor isPublished');
     const enrolled = req.user.role !== 'learner' || await Enrollment.exists({ learner: req.user._id, course: courseId });
+    if (req.user.role === 'learner' && !enrolled && (!course?.isPublished || !await User.exists({ _id: course.instructor, role: 'instructor', verificationStatus: 'verified', isActive: { $ne: false } }))) return res.status(404).json({ message: 'Course not found' });
     return res.status(200).json(videos.map((video) => {
       const data = video.toObject();
       if (!enrolled) delete data.youtubeId;
@@ -67,6 +70,7 @@ const addVideo = async (req, res) => {
     });
 
     await video.save();
+    await video.populate('addedBy', 'name role');
     return res.status(201).json(video);
   } catch (error) {
     return res.status(500).json({ message: error.message || 'Server error' });
@@ -85,7 +89,7 @@ const getVideoById = async (req, res) => {
       return res.status(404).json({ message: 'Video not found' });
     }
 
-    const video = await Video.findById(id);
+    const video = await Video.findById(id).populate('addedBy', 'name role');
     if (!video) {
       return res.status(404).json({ message: 'Video not found' });
     }
@@ -125,6 +129,7 @@ const updateVideo = async (req, res) => {
     }
 
     await video.save();
+    await video.populate('addedBy', 'name role');
     return res.status(200).json(video);
   } catch (error) {
     return res.status(500).json({ message: error.message || 'Server error' });
@@ -150,6 +155,7 @@ const deleteVideo = async (req, res) => {
     if (req.user.role === 'instructor' && String((await Course.findById(video.course))?.instructor) !== String(req.user._id)) return res.status(403).json({ message: 'You cannot delete this video' });
     await Video.findByIdAndDelete(id);
     await VideoView.deleteMany({ video: id });
+    await LessonProgress.deleteMany({ video: id });
 
     return res.status(200).json({ message: 'Video deleted successfully' });
   } catch (error) {

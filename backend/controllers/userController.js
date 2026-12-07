@@ -16,6 +16,10 @@ const updateUser = async (req, res) => {
     if (String(user._id) === String(req.user._id) && (req.body.isActive === false || (req.body.role !== undefined && req.body.role !== 'admin'))) return res.status(400).json({ message: 'You cannot deactivate or demote your own account' });
     if (req.body.role !== undefined) {
       if (!['learner', 'instructor', 'admin'].includes(req.body.role)) return res.status(400).json({ message: 'Invalid role' });
+      if (req.body.role === 'instructor' && user.role !== 'instructor') {
+        user.verificationStatus = 'pending';
+        user.verificationHistory.push({ status: 'pending', changedBy: req.user._id, note: 'Account role changed to instructor' });
+      }
       user.role = req.body.role;
     }
     if (req.body.isActive !== undefined) {
@@ -23,7 +27,7 @@ const updateUser = async (req, res) => {
       user.isActive = req.body.isActive;
     }
     await user.save();
-    return res.json({ _id: user._id, name: user.name, email: user.email, role: user.role, isActive: user.isActive, createdAt: user.createdAt });
+    return res.json({ _id: user._id, name: user.name, email: user.email, role: user.role, verificationStatus: user.verificationStatus, isActive: user.isActive, createdAt: user.createdAt });
   } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
 };
 

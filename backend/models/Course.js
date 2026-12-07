@@ -27,6 +27,11 @@ const courseSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    publicationHistory: [{
+      isPublished: { type: Boolean, required: true },
+      changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+      changedAt: { type: Date, default: Date.now },
+    }],
   },
   { timestamps: true }
 );

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { courseService } from '../../api/courseService';
+import { instructorService } from '../../api/instructorService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
-import { Plus, ArrowRight, BookOpen, TrendingUp } from 'lucide-react';
+import { Plus, ArrowRight, BookOpen, BadgeCheck, Clock3, ShieldAlert } from 'lucide-react';
 
 const MONTHLY_VIEWS = [8, 14, 11, 20, 18, 26, 24, 31, 28, 35, 32, 41];
 const MONTHS = ['J','F','M','A','M','J','J','A','S','O','N','D'];
@@ -15,10 +16,18 @@ const DEMO_STUDENTS = [
 export default function InstructorDashboard() {
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [verificationStatus, setVerificationStatus] = useState('pending');
+  const [verificationError, setVerificationError] = useState('');
   const maxVal = Math.max(...MONTHLY_VIEWS);
 
   useEffect(() => {
-    courseService.getAll().then(setCourses).finally(() => setLoading(false));
+    Promise.allSettled([courseService.getAll(), instructorService.getMyVerification()])
+      .then(([coursesResult, verificationResult]) => {
+        if (coursesResult.status === 'fulfilled') setCourses(coursesResult.value);
+        if (verificationResult.status === 'fulfilled') setVerificationStatus(verificationResult.value.verificationStatus || 'pending');
+        else setVerificationError('Verification status could not be loaded.');
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading) return <div className="flex justify-center py-32"><LoadingSpinner size="lg" /></div>;
@@ -28,7 +37,12 @@ export default function InstructorDashboard() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Overview</h1>
-          <p className="text-sm text-ink-secondary mt-0.5">Instructor workspace</p>
+          <div className="flex flex-wrap items-center gap-2 mt-1"><p className="text-sm text-ink-secondary">Instructor workspace</p><span className={`badge ${verificationStatus === 'verified' ? 'badge-green' : verificationStatus === 'unverified' ? 'badge-red' : 'badge-yellow'} inline-flex items-center gap-1`}>
+            {verificationStatus === 'verified' ? <BadgeCheck className="w-3 h-3" /> : verificationStatus === 'unverified' ? <ShieldAlert className="w-3 h-3" /> : <Clock3 className="w-3 h-3" />}
+            Verification: {verificationStatus[0].toUpperCase() + verificationStatus.slice(1)}
+          </span></div>
+          {verificationError && <p className="text-xs text-st-danger mt-2">{verificationError}</p>}
+          {verificationStatus !== 'verified' && <p className="text-xs text-ink-muted mt-2">You can continue building and publishing. Students can discover your published courses once your account is verified.</p>}
         </div>
         <Link to="/instructor/courses/new" className="btn-primary">
           <Plus className="w-4 h-4" /> New Course

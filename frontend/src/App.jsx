@@ -32,6 +32,7 @@ import InstructorStudentsPage from './pages/instructor/InstructorStudentsPage';
 
 // Admin
 import AdminDashboard from './pages/admin/AdminDashboard';
+import AdminActivityPage from './pages/admin/AdminActivityPage';
 import UserManagementPage from './pages/admin/UserManagementPage';
 import AdminCoursesPage from './pages/admin/AdminCoursesPage';
 
@@ -144,7 +145,7 @@ function App() {
             } />
             <Route path="/admin/activity" element={
               <ProtectedRoute roles={['admin']}>
-                <AdminDashboard />
+                <AdminActivityPage />
               </ProtectedRoute>
             } />
 

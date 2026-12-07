@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { courseService } from '../../api/courseService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
-import { Search, Eye, Trash2 } from 'lucide-react';
+import { Search, Eye, Trash2, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
@@ -11,11 +11,18 @@ export default function AdminCoursesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [error, setError] = useState('');
+  const [updatingId, setUpdatingId] = useState('');
   const navigate = useNavigate();
 
-  useEffect(() => {
-    courseService.getAll().then(data => { setCourses(data); setFiltered(data); }).finally(() => setLoading(false));
+  const loadCourses = useCallback(async () => {
+    setLoading(true); setError('');
+    try { setCourses(await courseService.getAll()); }
+    catch (err) { setError(err.response?.data?.message || 'Could not load courses'); }
+    finally { setLoading(false); }
   }, []);
+
+  useEffect(() => { loadCourses(); }, [loadCourses]);
 
   useEffect(() => {
     let r = courses;
@@ -33,6 +40,18 @@ export default function AdminCoursesPage() {
     } catch { toast.error('Failed to remove'); }
   };
 
+  const handlePublication = async (course) => {
+    const isPublished = !course.isPublished;
+    if (!isPublished && !window.confirm('Unpublish this course? New students will not find or enroll in it; existing learners keep access.')) return;
+    setUpdatingId(course._id);
+    try {
+      const saved = await courseService.setPublished(course._id, isPublished);
+      setCourses((rows) => rows.map((row) => row._id === saved._id ? { ...row, isPublished: saved.isPublished } : row));
+      toast.success(saved.isPublished ? 'Course published' : 'Course unpublished');
+    } catch (err) { toast.error(err.response?.data?.message || 'Could not update course status'); }
+    finally { setUpdatingId(''); }
+  };
+
   if (loading) return <div className="flex justify-center py-32"><LoadingSpinner size="lg" /></div>;
 
   return (
@@ -42,6 +61,8 @@ export default function AdminCoursesPage() {
           <p className="breadcrumb">Admin</p>
           <h1 className="page-title">Courses</h1>
           <p className="text-sm text-ink-secondary mt-0.5">{courses.length} courses on the platform</p>
+          <p className="text-xs text-ink-muted mt-1">Review course content, publisher, and publication status.</p>
+          <p className="text-xs text-ink-muted">Student visibility also requires the course instructor to be verified.</p>
         </div>
       </div>
 
@@ -57,11 +78,12 @@ export default function AdminCoursesPage() {
         </select>
       </div>
 
-      <div className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden">
-        <table className="data-table">
+      {error ? <div className="bg-pg-surface border border-ui-border rounded-lg p-8 text-center"><p className="text-sm text-st-danger mb-3">{error}</p><button onClick={loadCourses} className="btn-secondary btn-sm"><RefreshCw className="w-3.5 h-3.5" /> Try again</button></div> : <div className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden">
+        <div className="overflow-x-auto"><table className="data-table min-w-[760px]">
           <thead>
             <tr>
               <th>Course</th>
+              <th className="hidden md:table-cell">Instructor</th>
               <th className="hidden sm:table-cell">Category</th>
               <th>Status</th>
               <th className="text-right">Actions</th>
@@ -69,13 +91,14 @@ export default function AdminCoursesPage() {
           </thead>
           <tbody>
             {filtered.length === 0 ? (
-              <tr><td colSpan={4} className="text-center py-12 text-sm text-ink-muted">No courses found</td></tr>
+              <tr><td colSpan={5} className="text-center py-12 text-sm text-ink-muted">No courses found</td></tr>
             ) : filtered.map(c => (
               <tr key={c._id}>
                 <td>
                   <p className="text-sm font-medium text-ink">{c.title}</p>
                   {c.description && <p className="text-2xs text-ink-muted mt-0.5 line-clamp-1">{c.description}</p>}
                 </td>
+                <td className="hidden md:table-cell"><p className="text-sm text-ink">{c.instructor?.name || 'Unknown instructor'}</p><p className="text-2xs text-ink-muted capitalize">{c.instructor?.role || 'Instructor'}{c.instructor?.verificationStatus && ` · ${c.instructor.verificationStatus}`}</p></td>
                 <td className="hidden sm:table-cell">
                   {c.category ? <span className="badge badge-blue">{c.category}</span> : <span className="text-ink-muted text-xs">—</span>}
                 </td>
@@ -89,6 +112,7 @@ export default function AdminCoursesPage() {
                     <button onClick={() => navigate(`/courses/${c._id}`)} className="btn-icon" data-tooltip="View">
                       <Eye className="w-4 h-4" />
                     </button>
+                    <button onClick={() => handlePublication(c)} disabled={updatingId === c._id} className={`btn-secondary btn-sm ${updatingId === c._id ? 'opacity-50' : ''}`} title={c.isPublished ? 'Unpublish course' : 'Publish course'}>{updatingId === c._id ? 'Saving…' : c.isPublished ? 'Unpublish' : 'Publish'}</button>
                     <button onClick={() => handleDelete(c._id)} className="btn-icon text-st-danger hover:bg-st-danger-b" data-tooltip="Remove">
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -97,11 +121,11 @@ export default function AdminCoursesPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         <div className="px-5 py-3 border-t border-ui-border bg-pg-canvas">
           <p className="text-xs text-ink-muted">Showing {filtered.length} of {courses.length} courses</p>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -1,23 +1,32 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { courseService } from '../../api/courseService';
+import { videoService } from '../../api/videoService';
 import CourseCard from '../../components/common/CourseCard';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { BookOpen, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export default function MyCoursesPage() {
-  const { getMyEnrollments, getCourseProgress } = useAuth();
+  const { getCourseProgress } = useAuth();
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    const enrollments = getMyEnrollments();
-    if (!enrollments.length) { setLoading(false); return; }
-    Promise.all(enrollments.map(e => courseService.getById(e.courseId).catch(() => null)))
-      .then(data => setCourses(data.filter(Boolean)))
-      .finally(() => setLoading(false));
+    let active = true;
+    courseService.getMyEnrollments()
+      .then(async (enrollments) => {
+        if (!active) return;
+        const enrolledCourses = await Promise.all(enrollments.filter((row) => row.course?._id).map(async ({ course }) => {
+          const videos = await videoService.getByCourse(course._id).catch(() => []);
+          return { ...course, videoCount: videos.length };
+        }));
+        if (active) setCourses(enrolledCourses);
+      })
+      .catch((err) => { if (active) setLoadError(err.response?.data?.message || 'Could not load your courses'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   if (loading) return <div className="flex justify-center py-32"><LoadingSpinner size="lg" /></div>;
@@ -32,7 +41,7 @@ export default function MyCoursesPage() {
         <Link to="/courses" className="btn-secondary btn-sm">Browse more</Link>
       </div>
 
-      {courses.length === 0 ? (
+      {loadError ? <p className="py-12 text-center text-sm text-st-danger">{loadError}</p> : courses.length === 0 ? (
         <div className="bg-pg-surface border border-ui-border rounded-lg">
           <div className="empty-state">
             <BookOpen className="empty-state-icon" />
@@ -46,7 +55,7 @@ export default function MyCoursesPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {courses.map(c => (
-            <CourseCard key={c._id} course={c} enrolled progress={getCourseProgress(c._id, 10)} />
+            <CourseCard key={c._id} course={c} enrolled progress={getCourseProgress(c._id, c.videoCount || 0)} />
           ))}
         </div>
       )}

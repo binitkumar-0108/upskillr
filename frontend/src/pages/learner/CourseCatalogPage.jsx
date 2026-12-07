@@ -70,7 +70,7 @@ export default function CourseCatalogPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtered.map(c => (
-            <CourseCard key={c._id} course={c} enrolled={enrolledIds.has(c._id)} progress={getCourseProgress(c._id, 10)} />
+            <CourseCard key={c._id} course={c} enrolled={enrolledIds.has(c._id)} progress={getCourseProgress(c._id, c.videoCount || 0)} />
           ))}
         </div>
       )}

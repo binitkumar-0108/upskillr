@@ -13,6 +13,7 @@ export const courseService = {
   // DELETE /api/courses/:id
   remove: (id) => api.delete(`/courses/${id}`).then((r) => r.data),
   update: (id, data) => api.put(`/courses/${id}`, data).then((r) => r.data),
+  setPublished: (id, isPublished) => api.patch(`/courses/${id}/publish`, { isPublished }).then((r) => r.data),
   getPlatformSummary: () => api.get('/dashboard/summary').then((r) => r.data),
   getMyEnrollments: () => api.get('/enrollments/mine').then((r) => r.data),
   enroll: (courseId) => api.post(`/enrollments/${courseId}`).then((r) => r.data),

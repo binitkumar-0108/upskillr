@@ -1,15 +1,11 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import api from '../api/axiosInstance';
 import { courseService } from '../api/courseService';
+import { progressService } from '../api/progressService';
 
 const AuthContext = createContext(null);
 
 const STORAGE_KEY = 'upskillr_user';
-
-// localStorage-backed enrollment and progress (since backend has no such endpoints)
-const ENROLLMENTS_KEY = 'upskillr_enrollments';
-const PROGRESS_KEY = 'upskillr_progress';
-const RATINGS_KEY = 'upskillr_ratings';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
@@ -21,44 +17,25 @@ export function AuthProvider({ children }) {
     }
   });
 
-  const [enrollments, setEnrollments] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(ENROLLMENTS_KEY) || '{}');
-    } catch { return {}; }
-  });
-
-  const [progress, setProgress] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
-    } catch { return {}; }
-  });
-
-  const [ratings, setRatings] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(RATINGS_KEY) || '{}');
-    } catch { return {}; }
-  });
+  const [enrollments, setEnrollments] = useState({});
+  const [progress, setProgress] = useState({});
+  const learnerId = user?._id;
+  const learnerRole = user?.role;
 
   useEffect(() => {
-    if (!user || user.role !== 'learner') { setEnrollments({}); return; }
-    courseService.getMyEnrollments().then((rows) => {
+    if (!learnerId || learnerRole !== 'learner') { setEnrollments({}); setProgress({}); return undefined; }
+    let current = true;
+    Promise.all([courseService.getMyEnrollments(), progressService.getMine()]).then(([rows, completedLessons]) => {
+      if (!current) return;
       const next = {};
-      rows.forEach(({ course, enrolledAt }) => { if (course?._id) next[`${user._id}_${course._id}`] = { enrolledAt, status: 'active' }; });
+      rows.forEach(({ course, enrolledAt }) => { if (course?._id) next[`${learnerId}_${course._id}`] = { enrolledAt, status: 'active' }; });
       setEnrollments(next);
+      const completed = {};
+      completedLessons.forEach(({ courseId, videoId, completedAt }) => { completed[`${learnerId}_${courseId}_${videoId}`] = { completedAt }; });
+      setProgress(completed);
     }).catch(() => {});
-  }, [user?._id, user?.role]);
-
-  useEffect(() => {
-    localStorage.setItem(ENROLLMENTS_KEY, JSON.stringify(enrollments));
-  }, [enrollments]);
-
-  useEffect(() => {
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
-  }, [progress]);
-
-  useEffect(() => {
-    localStorage.setItem(RATINGS_KEY, JSON.stringify(ratings));
-  }, [ratings]);
+    return () => { current = false; };
+  }, [learnerId, learnerRole]);
 
   const login = async (email, password) => {
     try {
@@ -120,10 +97,12 @@ export function AuthProvider({ children }) {
     return !!progress[key];
   };
 
-  const markVideoComplete = (courseId, videoId) => {
-    if (!user) return;
+  const markVideoComplete = async (courseId, videoId) => {
+    if (!user || user.role !== 'learner') throw new Error('Only learners can mark lessons complete');
+    const saved = await progressService.completeLesson(courseId, videoId);
     const key = `${user._id}_${courseId}_${videoId}`;
-    setProgress((prev) => ({ ...prev, [key]: { completedAt: new Date().toISOString() } }));
+    setProgress((prev) => ({ ...prev, [key]: { completedAt: saved.completedAt } }));
+    return saved;
   };
 
   const getCourseProgress = (courseId, totalVideos) => {
@@ -132,24 +111,6 @@ export function AuthProvider({ children }) {
       (k) => k.startsWith(`${user._id}_${courseId}_`)
     ).length;
     return Math.round((completed / totalVideos) * 100);
-  };
-
-  // Rating helpers
-  const getRating = (courseId) => {
-    if (!user) return null;
-    return ratings[`${user._id}_${courseId}`] || null;
-  };
-
-  const submitRating = (courseId, rating, review) => {
-    if (!user) return;
-    const key = `${user._id}_${courseId}`;
-    setRatings((prev) => ({ ...prev, [key]: { rating, review, createdAt: new Date().toISOString() } }));
-  };
-
-  const getCourseRatings = (courseId) => {
-    return Object.entries(ratings)
-      .filter(([k]) => k.endsWith(`_${courseId}`))
-      .map(([, v]) => v);
   };
 
   return (
@@ -166,9 +127,6 @@ export function AuthProvider({ children }) {
         isVideoCompleted,
         markVideoComplete,
         getCourseProgress,
-        getRating,
-        submitRating,
-        getCourseRatings,
       }}
     >
       {children}
