@@ -14,7 +14,11 @@ const videoSchema = new mongoose.Schema(
     },
     youtubeId: {
       type: String,
-      required: true,
+      default: '',
+      trim: true,
+    },
+    subtitle: {
+      type: String,
       trim: true,
     },
     thumbnail: {

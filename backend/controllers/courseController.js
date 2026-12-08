@@ -5,6 +5,8 @@ const Enrollment = require('../models/Enrollment');
 const LessonProgress = require('../models/LessonProgress');
 const CourseRating = require('../models/CourseRating');
 const User = require('../models/User');
+const Assessment = require('../models/Assessment');
+const AssessmentAttempt = require('../models/AssessmentAttempt');
 
 /**
  * 1. getAllCourses
@@ -22,7 +24,13 @@ const getAllCourses = async (req, res) => {
     const courses = await courseQuery;
     const videoCounts = await Video.aggregate([{ $match: { course: { $in: courses.map((course) => course._id) } } }, { $group: { _id: '$course', count: { $sum: 1 } } }]);
     const counts = new Map(videoCounts.map((item) => [String(item._id), item.count]));
-    return res.status(200).json(courses.map((course) => ({ ...course.toObject(), videoCount: counts.get(String(course._id)) || 0 })));
+    const assessmentCounts = await Assessment.aggregate([{ $match: { course: { $in: courses.map((course) => course._id) } } }, { $group: { _id: '$course', count: { $sum: 1 } } }]);
+    const assessmentCountMap = new Map(assessmentCounts.map((item) => [String(item._id), item.count]));
+    return res.status(200).json(courses.map((course) => ({
+      ...course.toObject(),
+      videoCount: counts.get(String(course._id)) || 0,
+      assessmentCount: assessmentCountMap.get(String(course._id)) || 0,
+    })));
   } catch (error) {
     return res.status(500).json({ message: error.message || 'Server error' });
   }
@@ -155,6 +163,8 @@ const deleteCourse = async (req, res) => {
     await Enrollment.deleteMany({ course: id });
     await LessonProgress.deleteMany({ course: id });
     await CourseRating.deleteMany({ course: id });
+    await AssessmentAttempt.deleteMany({ course: id });
+    await Assessment.deleteMany({ course: id });
     const VideoView = require('../models/VideoView');
     await VideoView.deleteMany({ course: id });
     const deletedCount = deleteResult.deletedCount || 0;
