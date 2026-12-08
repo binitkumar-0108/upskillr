@@ -10,12 +10,12 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import VideoPublisher from '../../components/common/VideoPublisher';
 import Modal from '../../components/common/Modal';
 import toast from 'react-hot-toast';
-import { BookOpen, Play, CheckCircle, Lock, Star } from 'lucide-react';
+import { BookOpen, Play, CheckCircle, Lock, Star, ClipboardList } from 'lucide-react';
 
 export default function CourseDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user, isEnrolled, enroll, getCourseProgress } = useAuth();
+  const { user, isEnrolled, enroll, isVideoCompleted, getCourseProgress } = useAuth();
   const [course, setCourse] = useState(null);
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -40,9 +40,11 @@ export default function CourseDetailPage() {
 
   const enrolled   = isEnrolled(id);
   const canPlay = enrolled || ['instructor', 'admin', 'superAdmin'].includes(user?.role);
-  const progress   = getCourseProgress(id, videos.length);
+  const assessmentCount = videos.filter(v => v.hasAssessment).length;
+  const progress   = getCourseProgress(id, videos.length, assessmentCount);
   const avgRating  = allRatings.length ? (allRatings.reduce((s,r)=>s+r.rating,0)/allRatings.length).toFixed(1) : null;
-  const canRate = user?.role === 'learner' && enrolled && videos.length > 0 && progress === 100;
+  // Rating eligibility stays exactly as before: every lecture video completed.
+  const canRate = user?.role === 'learner' && enrolled && videos.length > 0 && videos.every(v => isVideoCompleted(id, v._id));
 
   const handleEnroll = async () => {
     if (!user) { navigate('/login'); return; }
@@ -89,6 +91,11 @@ export default function CourseDetailPage() {
               <span className="flex items-center gap-1.5">
                 <Play className="w-3.5 h-3.5" /> {videos.length} video{videos.length!==1?'s':''}
               </span>
+              {assessmentCount > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <ClipboardList className="w-3.5 h-3.5" /> {assessmentCount} assessment{assessmentCount!==1?'s':''}
+                </span>
+              )}
               {avgRating && (
                 <span className="flex items-center gap-1.5">
                   <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
@@ -149,6 +156,7 @@ export default function CourseDetailPage() {
                   <button onClick={() => canPlay ? navigate(`/learn/${id}?video=${v._id}`) : handleEnroll()} className="flex items-center gap-3 flex-1 min-w-0 text-left group">
                     <div className="w-7 h-7 rounded border border-ui-border bg-pg-canvas flex items-center justify-center text-xs text-ink-muted flex-shrink-0 group-hover:border-accent/40">{canPlay ? <Play className="w-3 h-3" /> : <Lock className="w-3 h-3" />}</div>
                     <div className="flex-1 min-w-0"><p className="text-sm font-medium text-ink truncate group-hover:text-accent">{v.title}</p>{v.description && <p className="text-2xs text-ink-muted truncate mt-0.5">{v.description}</p>}<VideoPublisher addedBy={v.addedBy} /></div>
+                    {v.hasAssessment && <span className="badge badge-blue flex-shrink-0">Assessment</span>}
                     {v.duration && <span className="text-2xs text-ink-muted flex-shrink-0">{v.duration}</span>}
                   </button>
                   {['instructor', 'admin', 'superAdmin'].includes(user?.role) && <button onClick={() => showViews(v)} className="btn-secondary btn-sm flex-shrink-0">Student views</button>}

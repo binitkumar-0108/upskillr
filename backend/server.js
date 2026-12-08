@@ -28,6 +28,7 @@ app.use('/api/ratings', require('./middleware/auth').requireAuth, require('./rou
 app.use('/api/courses', require('./middleware/auth').requireAuth, require('./routes/courseRoutes'));
 app.use('/api/courses', require('./middleware/auth').requireAuth, require('./routes/courseVideoRoutes'));
 app.use('/api/videos', require('./middleware/auth').requireAuth, require('./routes/videoRoutes'));
+app.use('/api/videos', require('./middleware/auth').requireAuth, require('./routes/assessmentRoutes'));
 
 const PORT = process.env.PORT || 5000;
 

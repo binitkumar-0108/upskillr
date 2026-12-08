@@ -20,7 +20,7 @@ export default function MyCoursesPage() {
         if (!active) return;
         const enrolledCourses = await Promise.all(enrollments.filter((row) => row.course?._id).map(async ({ course }) => {
           const videos = await videoService.getByCourse(course._id).catch(() => []);
-          return { ...course, videoCount: videos.length };
+          return { ...course, videoCount: videos.length, assessmentCount: videos.filter((video) => video.hasAssessment).length };
         }));
         if (active) setCourses(enrolledCourses);
       })
@@ -55,7 +55,7 @@ export default function MyCoursesPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {courses.map(c => (
-            <CourseCard key={c._id} course={c} enrolled progress={getCourseProgress(c._id, c.videoCount || 0)} />
+            <CourseCard key={c._id} course={c} enrolled progress={getCourseProgress(c._id, c.videoCount || 0, c.assessmentCount || 0)} />
           ))}
         </div>
       )}
