@@ -19,13 +19,18 @@ export function AuthProvider({ children }) {
 
   const [enrollments, setEnrollments] = useState({});
   const [progress, setProgress] = useState({});
+  const [assessmentProgress, setAssessmentProgress] = useState({});
   const learnerId = user?._id;
   const learnerRole = user?.role;
 
   useEffect(() => {
-    if (!learnerId || learnerRole !== 'learner') { setEnrollments({}); setProgress({}); return undefined; }
+    if (!learnerId || learnerRole !== 'learner') { setEnrollments({}); setProgress({}); setAssessmentProgress({}); return undefined; }
     let current = true;
-    Promise.all([courseService.getMyEnrollments(), progressService.getMine()]).then(([rows, completedLessons]) => {
+    Promise.all([
+      courseService.getMyEnrollments(),
+      progressService.getMine(),
+      progressService.getMyAssessments().catch(() => []),
+    ]).then(([rows, completedLessons, completedAssessments]) => {
       if (!current) return;
       const next = {};
       rows.forEach(({ course, enrolledAt }) => { if (course?._id) next[`${learnerId}_${course._id}`] = { enrolledAt, status: 'active' }; });
@@ -33,6 +38,11 @@ export function AuthProvider({ children }) {
       const completed = {};
       completedLessons.forEach(({ courseId, videoId, completedAt }) => { completed[`${learnerId}_${courseId}_${videoId}`] = { completedAt }; });
       setProgress(completed);
+      const assessments = {};
+      completedAssessments.forEach(({ courseId, videoId, bestPercentage, passed, completedAt }) => {
+        assessments[`${learnerId}_${courseId}_${videoId}`] = { bestPercentage, passed, completedAt };
+      });
+      setAssessmentProgress(assessments);
     }).catch(() => {});
     return () => { current = false; };
   }, [learnerId, learnerRole]);
@@ -105,12 +115,29 @@ export function AuthProvider({ children }) {
     return saved;
   };
 
-  const getCourseProgress = (courseId, totalVideos) => {
-    if (!user || totalVideos === 0) return 0;
-    const completed = Object.keys(progress).filter(
-      (k) => k.startsWith(`${user._id}_${courseId}_`)
-    ).length;
-    return Math.round((completed / totalVideos) * 100);
+  const isAssessmentCompleted = (courseId, videoId) => {
+    if (!user) return false;
+    const entry = assessmentProgress[`${user._id}_${courseId}_${videoId}`];
+    return Boolean(entry?.passed);
+  };
+
+  const markAssessmentComplete = (courseId, videoId, { bestPercentage, passed }) => {
+    if (!user) return;
+    const key = `${user._id}_${courseId}_${videoId}`;
+    setAssessmentProgress((prev) => ({ ...prev, [key]: { bestPercentage, passed, completedAt: new Date().toISOString() } }));
+  };
+
+  /**
+   * Courses without assessments keep the original video-only percentage.
+   * Courses with assessments count each lecture's video and assessment as separate activities.
+   */
+  const getCourseProgress = (courseId, totalVideos, totalAssessments = 0) => {
+    const activities = totalVideos + totalAssessments;
+    if (!user || activities === 0) return 0;
+    const prefix = `${user._id}_${courseId}_`;
+    const completedVideos = Object.keys(progress).filter((k) => k.startsWith(prefix)).length;
+    const completedAssessments = Object.keys(assessmentProgress).filter((k) => k.startsWith(prefix) && assessmentProgress[k]?.passed).length;
+    return Math.round(((completedVideos + completedAssessments) / activities) * 100);
   };
 
   return (
@@ -126,6 +153,8 @@ export function AuthProvider({ children }) {
         getMyEnrollments,
         isVideoCompleted,
         markVideoComplete,
+        isAssessmentCompleted,
+        markAssessmentComplete,
         getCourseProgress,
       }}
     >

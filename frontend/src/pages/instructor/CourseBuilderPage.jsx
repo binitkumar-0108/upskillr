@@ -5,9 +5,10 @@ import { videoService } from '../../api/videoService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import Modal from '../../components/common/Modal';
 import VideoPublisher from '../../components/common/VideoPublisher';
+import AssessmentEditor from '../../components/common/AssessmentEditor';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
-import { ArrowLeft, Plus, Trash2, Edit2, Layers, Video, GripVertical, Save } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Edit2, Layers, Video, GripVertical, Save, ClipboardList } from 'lucide-react';
 
 export default function CourseBuilderPage() {
   const { courseId } = useParams();
@@ -18,7 +19,7 @@ export default function CourseBuilderPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [addVideoOpen, setAddVideoOpen] = useState(false);
-  const [videoForm, setVideoForm] = useState({ title:'', youtubeUrl:'', description:'' });
+  const [videoForm, setVideoForm] = useState({ title:'', youtubeUrl:'', description:'', module:'' });
   const [addingVideo, setAddingVideo] = useState(false);
   const [editVideo, setEditVideo] = useState(null);
   const [editForm, setEditForm] = useState({});
@@ -34,6 +35,7 @@ export default function CourseBuilderPage() {
   const [courseForm, setCourseForm] = useState({ title: '', description: '', category: '' });
   const [savingCourse, setSavingCourse] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [assessmentVideo, setAssessmentVideo] = useState(null);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -104,10 +106,15 @@ export default function CourseBuilderPage() {
     if (!videoForm.title.trim() || !videoForm.youtubeUrl.trim()) { toast.error('Title and URL required'); return; }
     setAddingVideo(true);
     try {
-      const v = await videoService.add(courseId, { title:videoForm.title.trim(), youtubeUrl:videoForm.youtubeUrl.trim(), description:videoForm.description.trim() });
+      const v = await videoService.add(courseId, {
+        title: videoForm.title.trim(),
+        youtubeUrl: videoForm.youtubeUrl.trim(),
+        description: videoForm.description.trim(),
+        module: videoForm.module || null,
+      });
       setVideos(p=>[...p,v]);
       setAddVideoOpen(false);
-      setVideoForm({ title:'', youtubeUrl:'', description:'' });
+      setVideoForm({ title:'', youtubeUrl:'', description:'', module:'' });
       toast.success('Video added');
     } catch (err) { toast.error(err.response?.data?.message||'Failed to add video'); }
     finally { setAddingVideo(false); }
@@ -126,6 +133,11 @@ export default function CourseBuilderPage() {
     } catch { toast.error('Failed to update'); }
   };
 
+  const handleAssessmentSaved = async () => {
+    try { setVideos(await videoService.getByCourse(courseId)); }
+    catch { toast.error('Failed to refresh videos'); }
+  };
+
   const handleDeleteCourse = async () => {
     if (!window.confirm('Delete this course and all its videos?')) return;
     try { await courseService.remove(courseId); toast.success('Course deleted'); navigate('/instructor/courses'); }
@@ -135,6 +147,8 @@ export default function CourseBuilderPage() {
   if (loading) return <div className="flex justify-center py-32"><LoadingSpinner size="lg" /></div>;
   if (loadError) return <div className="page-chrome py-16 text-center"><p className="text-sm text-st-danger mb-4">{loadError}</p><button onClick={() => navigate('/instructor/courses')} className="btn-secondary">Back to courses</button></div>;
   if (!course) return null;
+
+  const assessmentTotal = videos.filter(v => v.hasAssessment).length;
 
   return (
     <div className="page-chrome animate-fade-in">
@@ -149,7 +163,7 @@ export default function CourseBuilderPage() {
             <h1 className="page-title">{course.title}</h1>
             <p className="text-sm text-ink-secondary mt-0.5">
               {course.category && <><span className="font-medium">{course.category}</span> · </>}
-              {videos.length} video{videos.length!==1?'s':''} · {modules.length} module{modules.length!==1?'s':''}
+              {videos.length} video{videos.length!==1?'s':''} · {assessmentTotal} assessment{assessmentTotal!==1?'s':''} · {modules.length} module{modules.length!==1?'s':''}
             </p>
             <span className={`badge mt-2 inline-flex ${course.isPublished ? 'badge-green' : 'badge-yellow'}`}>{course.isPublished ? 'Published' : 'Draft'}</span>
           </div>
@@ -199,7 +213,10 @@ export default function CourseBuilderPage() {
                       {i + 1}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-ink truncate">{v.title}</p>
+                      <p className="text-sm font-medium text-ink truncate">
+                        {v.title}
+                        {v.hasAssessment && <span className="badge badge-blue ml-2 align-middle">Assessment</span>}
+                      </p>
                       {v.description && <p className="text-2xs text-ink-muted truncate mt-0.5">{v.description}</p>}
                       <VideoPublisher addedBy={v.addedBy} />
                     </div>
@@ -214,6 +231,10 @@ export default function CourseBuilderPage() {
                       </select>
                     )}
                     <div className="flex items-center gap-1">
+                      <button onClick={() => setAssessmentVideo(v)} title="Add or edit assessment"
+                        className={`btn-icon ${v.hasAssessment ? 'text-accent' : 'text-ink-secondary'}`}>
+                        <ClipboardList className="w-3.5 h-3.5" />
+                      </button>
                       <button onClick={() => navigate(`/learn/${courseId}?video=${v._id}`)} title="Play video" className="btn-icon text-ink-secondary"><Video className="w-3.5 h-3.5" /></button>
                       {(user?.role === 'instructor' || user?.role === 'admin' || user?.role === 'superAdmin') && <button onClick={() => handleShowViews(v)} title="Student views" className="btn-icon text-ink-secondary text-xs">Views</button>}
                       <button onClick={() => { setEditVideo(v); setEditForm({ title:v.title, description:v.description||'', order:v.order }); }}
@@ -230,6 +251,9 @@ export default function CourseBuilderPage() {
               </div>
             )}
           </div>
+          <p className="text-2xs text-ink-muted mt-2 flex items-center gap-1.5">
+            <ClipboardList className="w-3 h-3" /> Use the assessment icon on a video to write its questions, options and correct answers.
+          </p>
         </div>
 
         {/* Modules panel */}
@@ -304,6 +328,15 @@ export default function CourseBuilderPage() {
             <input className="field" placeholder="https://www.youtube.com/watch?v=…"
               value={videoForm.youtubeUrl} onChange={e=>setVideoForm(p=>({...p,youtubeUrl:e.target.value}))} />
           </div>
+          {modules.length > 0 && (
+            <div className="field-group">
+              <label className="field-label">Module</label>
+              <select className="field" value={videoForm.module} onChange={e=>setVideoForm(p=>({...p,module:e.target.value}))}>
+                <option value="">No module</option>
+                {modules.map(m => <option key={m._id} value={m._id}>{m.title}</option>)}
+              </select>
+            </div>
+          )}
           <div className="field-group">
             <label className="field-label">Description</label>
             <textarea className="field resize-none h-20" placeholder="Short description…"
@@ -356,6 +389,13 @@ export default function CourseBuilderPage() {
       <Modal open={!!viewingVideo} onClose={() => setViewingVideo(null)} title={`Students who viewed ${viewingVideo?.title || ''}`}>
         {viewsLoading ? <div className="py-8 flex justify-center"><LoadingSpinner /></div> : viewsError ? <p className="py-8 text-center text-sm text-st-danger">{viewsError}</p> : viewRows.length === 0 ? <p className="py-8 text-center text-sm text-ink-muted">No students have viewed this video yet.</p> : <div className="divide-y divide-ui-border max-h-80 overflow-y-auto">{viewRows.map(row => <div key={row.learner._id} className="py-3 flex items-center justify-between gap-3"><div><p className="text-sm font-medium text-ink">{row.learner.name}</p><p className="text-xs text-ink-muted">{row.learner.email}</p></div><div className="text-right text-xs text-ink-muted"><p>{row.views} view{row.views === 1 ? '' : 's'}</p><p>{new Date(row.lastViewedAt).toLocaleString()}</p></div></div>)}</div>}
       </Modal>
+
+      <AssessmentEditor
+        open={!!assessmentVideo}
+        video={assessmentVideo}
+        onClose={() => setAssessmentVideo(null)}
+        onSaved={handleAssessmentSaved}
+      />
     </div>
   );
 }

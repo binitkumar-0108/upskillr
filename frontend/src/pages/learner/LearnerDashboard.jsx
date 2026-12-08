@@ -23,8 +23,10 @@ export default function LearnerDashboard() {
         const availableById = new Map(availableCourses.map((course) => [course._id, course]));
         const enrolled = await Promise.all(enrollmentRows.filter((row) => row.course?._id).map(async ({ course }) => {
           const discoverableCourse = availableById.get(course._id);
-          const videoCount = discoverableCourse?.videoCount ?? (await videoService.getByCourse(course._id).catch(() => [])).length;
-          return { ...course, videoCount };
+          const courseVideos = discoverableCourse?.videoCount !== undefined ? null : await videoService.getByCourse(course._id).catch(() => []);
+          const videoCount = discoverableCourse?.videoCount ?? courseVideos.length;
+          const assessmentCount = discoverableCourse?.assessmentCount ?? (courseVideos || []).filter((video) => video.hasAssessment).length;
+          return { ...course, videoCount, assessmentCount };
         }));
         if (active) setEnrolledCourses(enrolled);
       })
@@ -34,8 +36,8 @@ export default function LearnerDashboard() {
   }, []);
 
   const enrolledIds    = new Set(enrolledCourses.map(course => course._id));
-  const completed      = enrolledCourses.filter(c => getCourseProgress(c._id, c.videoCount || 0) === 100).length;
-  const inProgress     = enrolledCourses.filter(c => { const p = getCourseProgress(c._id, c.videoCount || 0); return p > 0 && p < 100; }).length;
+  const completed      = enrolledCourses.filter(c => getCourseProgress(c._id, c.videoCount || 0, c.assessmentCount || 0) === 100).length;
+  const inProgress     = enrolledCourses.filter(c => { const p = getCourseProgress(c._id, c.videoCount || 0, c.assessmentCount || 0); return p > 0 && p < 100; }).length;
 
   if (loading) return <div className="flex justify-center py-32"><LoadingSpinner size="lg" /></div>;
   if (loadError) return <div className="page-chrome py-16 text-center"><p className="text-sm text-st-danger">{loadError}</p></div>;
@@ -83,7 +85,7 @@ export default function LearnerDashboard() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {enrolledCourses.slice(0, 3).map(c => (
-              <CourseCard key={c._id} course={c} enrolled progress={getCourseProgress(c._id, c.videoCount || 0)} />
+              <CourseCard key={c._id} course={c} enrolled progress={getCourseProgress(c._id, c.videoCount || 0, c.assessmentCount || 0)} />
             ))}
           </div>
         </div>
