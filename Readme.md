@@ -1,6 +1,6 @@
 # UpSkillr
 
-UpSkillr is a MERN learning management system with role-based dashboards, course modules, video lessons, enrollments, and student video-view tracking.
+UpSkillr is a MERN learning management system with role-based dashboards, video lessons, notes, assessments, enrollments, and student progress tracking.
 
 ## Team
 
@@ -62,8 +62,8 @@ Public registration only allows learner and instructor accounts. It does not all
 
 - **Super Admin:** review platform totals and activity, manage Admin accounts, and browse platform courses.
 - **Admin:** view live user/course/enrollment data, manage user roles and active status, browse courses, and view student-wise video records.
-- **Instructor:** create courses, add videos and modules, rename modules, assign videos to modules, play lessons, and inspect student-wise video views.
-- **Learner:** register, browse courses, enroll, view course modules, and play lessons. Enrollments and video-view records are stored in MongoDB.
+- **Instructor:** create courses, add videos, notes and assessments, write each MCQ with its options and correct answer, play lessons, and inspect student-wise video views.
+- **Learner:** register, browse courses, enroll, play lessons, read notes, take assessments, and track progress. Enrollments, progress and video-view records are stored in MongoDB.
 
 ## Checks
 
