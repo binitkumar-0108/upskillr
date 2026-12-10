@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const User = require('../models/User');
+const Course = require('../models/Course');
+const { buildLearnerRows, buildLearnerSummaries, averageCourseRating, monthlyVideoViews, videoViewStats, progressStats, progressPeriodRows } = require('../utils/learnerProgress');
 
 const STATUSES = ['pending', 'verified', 'unverified'];
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -69,4 +71,95 @@ const getMyVerification = async (req, res) => {
   } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
 };
 
-module.exports = { listInstructorVerification, updateInstructorVerification, getMyVerification };
+/**
+ * GET /api/instructors/overview
+ * Instructor dashboard figures computed from enrolments, lesson progress,
+ * assessment attempts, video views and course ratings.
+ */
+const getOverview = async (req, res) => {
+  try {
+    const courses = await Course.find({ instructor: req.user._id }).select('_id isPublished').lean();
+    const courseIds = courses.map((course) => course._id);
+    const [students, avgRating, monthlyViews, viewStats, progress] = await Promise.all([
+      buildLearnerSummaries(courseIds),
+      averageCourseRating(courseIds),
+      monthlyVideoViews(courseIds),
+      videoViewStats(courseIds),
+      progressStats(courseIds),
+    ]);
+    return res.json({
+      courses: courses.length,
+      published: courses.filter((course) => course.isPublished).length,
+      activeStudents: students.length,
+      avgRating,
+      monthlyViews,
+      totalLessons: progress.totalLessons,
+      lessonLearners: progress.uniqueLearners,
+      monthlyProgress: progress.monthlyLessons,
+      weeklyProgress: progress.weeklyLessons,
+      totalViews: viewStats.totalViews,
+      uniqueViewers: viewStats.uniqueViewers,
+      weeklyViews: viewStats.weeklyViews,
+      topVideos: viewStats.topVideos,
+      recentViewers: viewStats.recentViewers,
+      students: students.slice(0, 5),
+    });
+  } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
+};
+
+/**
+ * GET /api/instructors/courses/:courseId/students
+ */
+const getCourseStudents = async (req, res) => {
+  try {
+    const { courseId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(courseId)) return res.status(404).json({ message: 'Course not found' });
+    const course = await Course.findById(courseId).select('instructor');
+    if (!course) return res.status(404).json({ message: 'Course not found' });
+    if (!['admin', 'superAdmin'].includes(req.user.role) && String(course.instructor) !== String(req.user._id)) {
+      return res.status(403).json({ message: 'You can only view students of your own courses' });
+    }
+    const rows = await buildLearnerRows([course._id]);
+    return res.json(rows.map((row) => ({
+      _id: row.learner._id,
+      name: row.learner.name,
+      email: row.learner.email,
+      progress: row.progress,
+      completed: row.completed,
+      totalActivities: row.totalActivities,
+      enrolledAt: row.enrolledAt,
+      lastActiveAt: row.lastActiveAt,
+    })));
+  } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
+};
+
+/**
+ * GET /api/instructors/progress?start=&end=
+ * Learners who completed lessons in the given date range, with their
+ * overall progress in the instructor's courses.
+ */
+const getProgress = async (req, res) => {
+  try {
+    const { start, end } = req.query;
+    const from = new Date(start);
+    const to = new Date(end);
+    if (!start || !end || Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
+      return res.status(400).json({ message: 'Valid start and end dates are required' });
+    }
+
+    const courses = await Course.find({ instructor: req.user._id }).select('_id').lean();
+    const courseIds = courses.map((course) => course._id);
+    const [rows, summaries] = await Promise.all([
+      progressPeriodRows(courseIds, from, to),
+      buildLearnerSummaries(courseIds),
+    ]);
+    const progressByLearner = new Map(summaries.map((row) => [String(row._id), row.progress]));
+
+    return res.json(rows.map((row) => ({
+      ...row,
+      progress: progressByLearner.get(row.learnerId) ?? 0,
+    })));
+  } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
+};
+
+module.exports = { listInstructorVerification, updateInstructorVerification, getMyVerification, getOverview, getCourseStudents, getProgress };

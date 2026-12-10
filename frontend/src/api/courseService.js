@@ -15,6 +15,7 @@ export const courseService = {
   update: (id, data) => api.put(`/courses/${id}`, data).then((r) => r.data),
   setPublished: (id, isPublished) => api.patch(`/courses/${id}/publish`, { isPublished }).then((r) => r.data),
   getPlatformSummary: () => api.get('/dashboard/summary').then((r) => r.data),
+  getEnrollmentsByPeriod: ({ start, end }) => api.get('/dashboard/enrollments', { params: { start, end } }).then((r) => r.data),
   getMyEnrollments: () => api.get('/enrollments/mine').then((r) => r.data),
   enroll: (courseId) => api.post(`/enrollments/${courseId}`).then((r) => r.data),
 };

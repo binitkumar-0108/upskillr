@@ -4,28 +4,23 @@ import { courseService } from '../../api/courseService';
 import { instructorService } from '../../api/instructorService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { Plus, ArrowRight, BookOpen, BadgeCheck, Clock3, ShieldAlert } from 'lucide-react';
-
-const MONTHLY_VIEWS = [8, 14, 11, 20, 18, 26, 24, 31, 28, 35, 32, 41];
-const MONTHS = ['J','F','M','A','M','J','J','A','S','O','N','D'];
-const DEMO_STUDENTS = [
-  { name:'Jamie Learner',  progress:67,  lastSeen:'Today'      },
-  { name:'Priya Sharma',   progress:100, lastSeen:'Yesterday'  },
-  { name:'Tom Wilson',     progress:33,  lastSeen:'3 days ago' },
-];
+import VideoViewsPanel from '../../components/instructor/VideoViewsPanel';
+import StudentProgressPanel from '../../components/instructor/StudentProgressPanel';
 
 export default function InstructorDashboard() {
   const [courses, setCourses] = useState([]);
+  const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [verificationStatus, setVerificationStatus] = useState('pending');
   const [verificationError, setVerificationError] = useState('');
-  const maxVal = Math.max(...MONTHLY_VIEWS);
 
   useEffect(() => {
-    Promise.allSettled([courseService.getAll(), instructorService.getMyVerification()])
-      .then(([coursesResult, verificationResult]) => {
+    Promise.allSettled([courseService.getAll(), instructorService.getMyVerification(), instructorService.getOverview()])
+      .then(([coursesResult, verificationResult, overviewResult]) => {
         if (coursesResult.status === 'fulfilled') setCourses(coursesResult.value);
         if (verificationResult.status === 'fulfilled') setVerificationStatus(verificationResult.value.verificationStatus || 'pending');
         else setVerificationError('Verification status could not be loaded.');
+        if (overviewResult.status === 'fulfilled') setOverview(overviewResult.value);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -62,12 +57,12 @@ export default function InstructorDashboard() {
         </div>
         <div className="w-px bg-border self-stretch hidden sm:block" />
         <div>
-          <p className="text-3xl font-bold text-ink">{DEMO_STUDENTS.length}</p>
+          <p className="text-3xl font-bold text-ink">{overview?.activeStudents ?? 0}</p>
           <p className="text-xs text-ink-secondary mt-0.5">Active students</p>
         </div>
         <div className="w-px bg-border self-stretch hidden sm:block" />
         <div>
-          <p className="text-3xl font-bold text-ink">4.8</p>
+          <p className="text-3xl font-bold text-ink">{overview?.avgRating ?? '—'}</p>
           <p className="text-xs text-ink-secondary mt-0.5">Avg. course rating</p>
         </div>
       </div>
@@ -125,46 +120,11 @@ export default function InstructorDashboard() {
 
         {/* Right column */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Video views chart */}
-          <div className="bg-pg-surface border border-ui-border rounded-lg p-5">
-            <h2 className="text-sm font-semibold text-ink mb-1">Video Views</h2>
-            <p className="text-2xs text-ink-muted mb-4">Monthly, this year</p>
-            <div className="flex items-end gap-1 h-24">
-              {MONTHLY_VIEWS.map((v, i) => (
-                <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                  <div className="w-full rounded-sm bg-accent"
-                    style={{ height:`${(v/maxVal)*100}%`, minHeight:'3px', opacity: 0.6 + (v/maxVal)*0.4 }} />
-                  <span className="text-2xs text-ink-muted">{MONTHS[i]}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Student progress */}
-          <div className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-ui-border">
-              <h2 className="text-sm font-semibold text-ink">Student Progress</h2>
-              <Link to="/instructor/students" className="text-xs text-accent hover:underline">All →</Link>
-            </div>
-            <div className="divide-y divide-ui-border">
-              {DEMO_STUDENTS.map((s, i) => (
-                <div key={i} className="px-5 py-3">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <p className="text-sm font-medium text-ink">{s.name}</p>
-                    <span className="text-xs text-ink-muted">{s.lastSeen}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 progress-track">
-                      <div className="progress-fill" style={{ width:`${s.progress}%` }} />
-                    </div>
-                    <span className="text-2xs text-ink-muted w-7 text-right">{s.progress}%</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <StudentProgressPanel overview={overview} />
         </div>
       </div>
+
+      <VideoViewsPanel overview={overview} />
     </div>
   );
 }
