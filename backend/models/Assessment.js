@@ -14,8 +14,10 @@ const questionSchema = new mongoose.Schema({
 const assessmentSchema = new mongoose.Schema(
   {
     course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', required: true },
-    video: { type: mongoose.Schema.Types.ObjectId, ref: 'Video', required: true },
-    lectureNumber: { type: Number, required: true },
+    // Optional: an assessment can belong to a lecture, or stand on its own in the course.
+    video: { type: mongoose.Schema.Types.ObjectId, ref: 'Video' },
+    lectureNumber: { type: Number },
+    order: { type: Number, default: 0 },
     title: { type: String, trim: true },
     questions: { type: [questionSchema], required: true },
     passingScore: { type: Number, default: 60, min: 1, max: 100 },
@@ -24,7 +26,8 @@ const assessmentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-assessmentSchema.index({ video: 1 }, { unique: true });
-assessmentSchema.index({ course: 1, lectureNumber: 1 }, { unique: true });
+// One assessment per lecture, and any number of course-level assessments (no video).
+assessmentSchema.index({ video: 1 }, { unique: true, partialFilterExpression: { video: { $type: 'objectId' } } });
+assessmentSchema.index({ course: 1, order: 1 });
 
 module.exports = mongoose.model('Assessment', assessmentSchema);

@@ -39,8 +39,8 @@ export function AuthProvider({ children }) {
       completedLessons.forEach(({ courseId, videoId, completedAt }) => { completed[`${learnerId}_${courseId}_${videoId}`] = { completedAt }; });
       setProgress(completed);
       const assessments = {};
-      completedAssessments.forEach(({ courseId, videoId, bestPercentage, passed, completedAt }) => {
-        assessments[`${learnerId}_${courseId}_${videoId}`] = { bestPercentage, passed, completedAt };
+      completedAssessments.forEach(({ courseId, assessmentId, bestPercentage, passed, completedAt }) => {
+        assessments[`${learnerId}_${courseId}_${assessmentId}`] = { bestPercentage, passed, completedAt };
       });
       setAssessmentProgress(assessments);
     }).catch(() => {});
@@ -115,15 +115,15 @@ export function AuthProvider({ children }) {
     return saved;
   };
 
-  const isAssessmentCompleted = (courseId, videoId) => {
+  const isAssessmentCompleted = (courseId, assessmentId) => {
     if (!user) return false;
-    const entry = assessmentProgress[`${user._id}_${courseId}_${videoId}`];
+    const entry = assessmentProgress[`${user._id}_${courseId}_${assessmentId}`];
     return Boolean(entry?.passed);
   };
 
-  const markAssessmentComplete = (courseId, videoId, { bestPercentage, passed }) => {
+  const markAssessmentComplete = (courseId, assessmentId, { bestPercentage, passed }) => {
     if (!user) return;
-    const key = `${user._id}_${courseId}_${videoId}`;
+    const key = `${user._id}_${courseId}_${assessmentId}`;
     setAssessmentProgress((prev) => ({ ...prev, [key]: { bestPercentage, passed, completedAt: new Date().toISOString() } }));
   };
 

@@ -5,7 +5,7 @@ import LoadingSpinner from './LoadingSpinner';
 import { CheckCircle, Circle, RotateCcw, Trophy, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-export default function AssessmentPanel({ courseId, videoId, onAssessmentPassed }) {
+export default function AssessmentPanel({ courseId, assessmentId, onAssessmentPassed }) {
   const { markAssessmentComplete, isAssessmentCompleted } = useAuth();
   const [assessment, setAssessment] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -17,25 +17,25 @@ export default function AssessmentPanel({ courseId, videoId, onAssessmentPassed 
   useEffect(() => {
     let current = true;
     setLoading(true); setError(''); setResult(null); setAnswers({});
-    assessmentService.getForVideo(videoId)
+    assessmentService.getById(assessmentId)
       .then((data) => { if (current) setAssessment(data); })
-      .catch((err) => { if (current) setError(err.response?.data?.message || 'This lecture has no assessment yet'); })
+      .catch((err) => { if (current) setError(err.response?.data?.message || 'This assessment is not available yet'); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [videoId]);
+  }, [assessmentId]);
 
   const answeredCount = assessment ? assessment.questions.filter((q) => answers[q.order] !== undefined).length : 0;
   const allAnswered = assessment ? answeredCount === assessment.questions.length : false;
-  const passed = result ? result.attempt.passed : isAssessmentCompleted(courseId, videoId);
+  const passed = result ? result.attempt.passed : isAssessmentCompleted(courseId, assessmentId);
 
   const handleSubmit = async () => {
     if (!assessment || !allAnswered) return;
     setSubmitting(true);
     try {
       const payload = assessment.questions.map((question) => ({ order: question.order, selectedIndex: answers[question.order] }));
-      const data = await assessmentService.submitAttempt(videoId, payload);
+      const data = await assessmentService.submitAttempt(assessmentId, payload);
       setResult(data);
-      markAssessmentComplete(courseId, videoId, { bestPercentage: data.bestPercentage, passed: data.attempt.passed });
+      markAssessmentComplete(courseId, assessmentId, { bestPercentage: data.bestPercentage, passed: data.attempt.passed });
       toast.success(data.attempt.passed ? `Passed with ${data.attempt.percentage}%` : `Scored ${data.attempt.percentage}% — try again`);
       if (data.attempt.passed) onAssessmentPassed?.();
     } catch (err) {
@@ -69,7 +69,7 @@ export default function AssessmentPanel({ courseId, videoId, onAssessmentPassed 
             <p className={`text-xs mt-0.5 flex items-center gap-1.5 ${result.attempt.passed ? 'text-st-success' : 'text-st-danger'}`}>
               {result.attempt.passed
                 ? <><Trophy className="w-3.5 h-3.5" /> Passed — {assessment.passingScore}% needed</>
-                : <><XCircle className="w-3.5 h-3.5" /> Not passed — you need {assessment.passingScore}% to unlock the next lecture</>}
+                : <><XCircle className="w-3.5 h-3.5" /> Not passed — you need {assessment.passingScore}%{assessment.lectureNumber ? ' to unlock the next lecture' : ' to pass'}</>}
             </p>
             {assessment.attemptCount > 1 && (
               <p className="text-2xs text-ink-muted mt-1">Best so far: {Math.max(assessment.bestPercentage ?? 0, result.bestPercentage ?? 0)}%</p>
@@ -88,7 +88,7 @@ export default function AssessmentPanel({ courseId, videoId, onAssessmentPassed 
       <div className="bg-pg-surface border border-ui-border rounded-lg p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p className="text-2xs text-ink-muted uppercase tracking-wide">Lecture {assessment.lectureNumber} assessment</p>
+            <p className="text-2xs text-ink-muted uppercase tracking-wide">{assessment.videoId ? `Lecture ${assessment.lectureNumber} quiz` : 'Final assessment'}</p>
             <h2 className="text-base font-semibold text-ink mt-1">{assessment.title || 'Knowledge check'}</h2>
             <p className="text-xs text-ink-muted mt-1">
               {assessment.questions.length} questions · pass mark {assessment.passingScore}%
@@ -107,7 +107,7 @@ export default function AssessmentPanel({ courseId, videoId, onAssessmentPassed 
 
       {passed && !result && (
         <div className="flex items-center gap-2 rounded-lg border border-st-success/20 bg-st-success-b px-4 py-3 text-sm text-st-success">
-          <CheckCircle className="w-4 h-4" /> You have already passed this assessment. Retry any time to improve your score.
+          <CheckCircle className="w-4 h-4" /> You have already passed this {assessment.videoId ? 'quiz' : 'assessment'}. Retry any time to improve your score.
         </div>
       )}
 

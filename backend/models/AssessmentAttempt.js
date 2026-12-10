@@ -4,7 +4,8 @@ const attemptSchema = new mongoose.Schema(
   {
     learner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', required: true },
-    video: { type: mongoose.Schema.Types.ObjectId, ref: 'Video', required: true },
+    // Set only when the assessment belongs to a lecture.
+    video: { type: mongoose.Schema.Types.ObjectId, ref: 'Video' },
     assessment: { type: mongoose.Schema.Types.ObjectId, ref: 'Assessment', required: true },
     answers: [{
       order: { type: Number, required: true },

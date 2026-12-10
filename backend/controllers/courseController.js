@@ -7,6 +7,7 @@ const CourseRating = require('../models/CourseRating');
 const User = require('../models/User');
 const Assessment = require('../models/Assessment');
 const AssessmentAttempt = require('../models/AssessmentAttempt');
+const Note = require('../models/Note');
 
 /**
  * 1. getAllCourses
@@ -26,10 +27,13 @@ const getAllCourses = async (req, res) => {
     const counts = new Map(videoCounts.map((item) => [String(item._id), item.count]));
     const assessmentCounts = await Assessment.aggregate([{ $match: { course: { $in: courses.map((course) => course._id) } } }, { $group: { _id: '$course', count: { $sum: 1 } } }]);
     const assessmentCountMap = new Map(assessmentCounts.map((item) => [String(item._id), item.count]));
+    const noteCounts = await Note.aggregate([{ $match: { course: { $in: courses.map((course) => course._id) } } }, { $group: { _id: '$course', count: { $sum: 1 } } }]);
+    const noteCountMap = new Map(noteCounts.map((item) => [String(item._id), item.count]));
     return res.status(200).json(courses.map((course) => ({
       ...course.toObject(),
       videoCount: counts.get(String(course._id)) || 0,
       assessmentCount: assessmentCountMap.get(String(course._id)) || 0,
+      noteCount: noteCountMap.get(String(course._id)) || 0,
     })));
   } catch (error) {
     return res.status(500).json({ message: error.message || 'Server error' });
@@ -60,7 +64,12 @@ const getCourseById = async (req, res) => {
       if (!enrolled && (!course.isPublished || !await User.exists({ _id: course.instructor, role: 'instructor', verificationStatus: 'verified', isActive: { $ne: false } }))) return res.status(404).json({ message: 'Course not found' });
     }
 
-    return res.status(200).json(course);
+    const [videoCount, assessmentCount, noteCount] = await Promise.all([
+      Video.countDocuments({ course: course._id }),
+      Assessment.countDocuments({ course: course._id }),
+      Note.countDocuments({ course: course._id }),
+    ]);
+    return res.status(200).json({ ...course.toObject(), videoCount, assessmentCount, noteCount });
   } catch (error) {
     return res.status(500).json({ message: error.message || 'Server error' });
   }
@@ -113,12 +122,6 @@ const updateCourse = async (req, res) => {
       if (typeof body.category !== 'string') return res.status(400).json({ message: 'Course category must be text' });
       course.category = body.category.trim();
     }
-    if (body.modules !== undefined) {
-      if (!Array.isArray(body.modules) || body.modules.some((module) => !module || typeof module.title !== 'string' || !module.title.trim())) return res.status(400).json({ message: 'Every module needs a name' });
-      course.modules = body.modules.map((module, index) => ({ ...(module._id ? { _id: module._id } : {}), title: module.title.trim(), order: index }));
-      const validModuleIds = new Set(course.modules.map((module) => String(module._id)));
-      await Video.updateMany({ course: course._id, module: { $nin: [...validModuleIds] } }, { $unset: { module: 1 } });
-    }
     await course.save();
     return res.json(course);
   } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
@@ -165,6 +168,7 @@ const deleteCourse = async (req, res) => {
     await CourseRating.deleteMany({ course: id });
     await AssessmentAttempt.deleteMany({ course: id });
     await Assessment.deleteMany({ course: id });
+    await Note.deleteMany({ course: id });
     const VideoView = require('../models/VideoView');
     await VideoView.deleteMany({ course: id });
     const deletedCount = deleteResult.deletedCount || 0;

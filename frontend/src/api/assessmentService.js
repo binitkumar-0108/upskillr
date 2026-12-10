@@ -1,12 +1,17 @@
 import api from './axiosInstance';
 
 export const assessmentService = {
-  getForVideo: (videoId) => api.get(`/videos/${videoId}/assessment`).then((response) => response.data),
-  submitAttempt: (videoId, answers) => api.post(`/videos/${videoId}/assessment/attempts`, { answers }).then((response) => response.data),
-  getMyAttempts: (videoId) => api.get(`/videos/${videoId}/assessment/attempts`).then((response) => response.data),
+  // Course-level lists and authoring
+  getByCourse: (courseId) => api.get(`/courses/${courseId}/assessments`).then((response) => response.data),
+  create: (courseId, data) => api.post(`/courses/${courseId}/assessments`, data).then((response) => response.data),
+
+  // Learner
+  getById: (assessmentId) => api.get(`/assessments/${assessmentId}`).then((response) => response.data),
+  submitAttempt: (assessmentId, answers) => api.post(`/assessments/${assessmentId}/attempts`, { answers }).then((response) => response.data),
+  getMyAttempts: (assessmentId) => api.get(`/assessments/${assessmentId}/attempts`).then((response) => response.data),
 
   // Instructor authoring
-  getManaged: (videoId) => api.get(`/videos/${videoId}/assessment/manage`).then((response) => response.data),
-  saveManaged: (videoId, data) => api.put(`/videos/${videoId}/assessment`, data).then((response) => response.data),
-  removeManaged: (videoId) => api.delete(`/videos/${videoId}/assessment`).then((response) => response.data),
+  getManaged: (assessmentId) => api.get(`/assessments/${assessmentId}/manage`).then((response) => response.data),
+  update: (assessmentId, data) => api.put(`/assessments/${assessmentId}`, data).then((response) => response.data),
+  remove: (assessmentId) => api.delete(`/assessments/${assessmentId}`).then((response) => response.data),
 };

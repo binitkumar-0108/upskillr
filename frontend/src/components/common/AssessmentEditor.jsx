@@ -6,28 +6,41 @@ import { Plus, Trash2, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const blankQuestion = () => ({ prompt: '', options: ['', '', '', ''], correctIndex: 0 });
+const blankForm = () => ({ title: '', passingScore: 60, videoId: '', questions: [blankQuestion()] });
+const defaultTitle = (lecture) => (lecture ? `Quiz: ${lecture.title}` : '');
 
 /**
- * Instructor authoring modal for a lecture's assessment.
- * Every question, its four options and the correct answer are typed by the instructor
- * and saved to MongoDB; nothing is hard-coded in the app.
+ * Instructor authoring modal.
+ * Without a lecture, it writes the final assessment of the course.
+ * With a lecture, it writes that video's quiz and locks the quiz to the video.
  */
-export default function AssessmentEditor({ open, video, onClose, onSaved }) {
-  const [form, setForm] = useState({ title: '', passingScore: 60, questions: [blankQuestion()] });
+export default function AssessmentEditor({ open, courseId, assessment, lecture = null, onClose, onSaved }) {
+  const [form, setForm] = useState(blankForm());
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const isQuiz = Boolean(lecture);
+  const label = isQuiz ? 'quiz' : 'assessment';
 
   useEffect(() => {
-    if (!open || !video) return;
+    if (!open) return undefined;
     let current = true;
-    setLoading(true); setLoadError('');
-    assessmentService.getManaged(video._id)
+    setLoadError('');
+
+    if (!assessment) {
+      setForm({ ...blankForm(), title: defaultTitle(lecture), videoId: lecture?._id || '' });
+      setLoading(false);
+      return () => { current = false; };
+    }
+
+    setLoading(true);
+    assessmentService.getManaged(assessment._id)
       .then((data) => {
         if (!current) return;
         setForm({
           title: data.title || '',
           passingScore: data.passingScore ?? 60,
+          videoId: data.videoId || '',
           questions: data.questions.length
             ? data.questions.map((question) => ({
               prompt: question.prompt,
@@ -37,17 +50,10 @@ export default function AssessmentEditor({ open, video, onClose, onSaved }) {
             : [blankQuestion()],
         });
       })
-      .catch((err) => {
-        if (!current) return;
-        if (err.response?.status === 404) {
-          setForm({ title: video.title || '', passingScore: 60, questions: [blankQuestion()] });
-        } else {
-          setLoadError(err.response?.data?.message || 'Could not load this assessment');
-        }
-      })
+      .catch((err) => { if (current) setLoadError(err.response?.data?.message || `Could not load this ${label}`); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [open, video?._id]);
+  }, [open, assessment?._id, lecture?._id]);
 
   const setQuestion = (index, patch) => setForm((prev) => ({
     ...prev,
@@ -69,46 +75,57 @@ export default function AssessmentEditor({ open, video, onClose, onSaved }) {
   });
 
   const handleSave = async () => {
+    if (!form.title.trim()) return toast.error(`${isQuiz ? 'Quiz' : 'Assessment'} title is required`);
     if (form.questions.some((question) => !question.prompt.trim())) return toast.error('Every question needs a question text');
     if (form.questions.some((question) => question.options.some((option) => !option.trim()))) return toast.error('Every question needs four filled options');
     setSaving(true);
     try {
-      await assessmentService.saveManaged(video._id, {
+      const payload = {
         title: form.title.trim(),
         passingScore: Number(form.passingScore),
+        videoId: isQuiz ? lecture._id : null,
         questions: form.questions.map((question) => ({
           prompt: question.prompt.trim(),
           options: question.options.map((option) => option.trim()),
           correctIndex: question.correctIndex,
         })),
-      });
-      toast.success('Assessment saved');
+      };
+      if (assessment) await assessmentService.update(assessment._id, payload);
+      else await assessmentService.create(courseId, payload);
+      toast.success(assessment
+        ? `${isQuiz ? 'Quiz' : 'Assessment'} updated`
+        : `${isQuiz ? 'Quiz' : 'Assessment'} added`);
       onSaved?.();
       onClose();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not save the assessment');
+      toast.error(err.response?.data?.message || `Could not save the ${label}`);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!window.confirm('Delete this assessment and all learner attempts for it?')) return;
+    if (!assessment) return;
+    if (!window.confirm(`Delete this ${label} and all learner attempts for it?`)) return;
     setSaving(true);
     try {
-      await assessmentService.removeManaged(video._id);
-      toast.success('Assessment removed');
+      await assessmentService.remove(assessment._id);
+      toast.success(`${isQuiz ? 'Quiz' : 'Assessment'} removed`);
       onSaved?.();
       onClose();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not remove the assessment');
+      toast.error(err.response?.data?.message || `Could not remove the ${label}`);
     } finally {
       setSaving(false);
     }
   };
 
+  const modalTitle = assessment
+    ? `Edit ${label}`
+    : isQuiz ? `Add quiz for "${lecture.title}"` : 'Add final assessment';
+
   return (
-    <Modal open={open} onClose={onClose} title={`Assessment — ${video?.title || ''}`} size="lg">
+    <Modal open={open} onClose={onClose} title={modalTitle} size="lg">
       {loading ? (
         <div className="py-10 flex justify-center"><LoadingSpinner /></div>
       ) : loadError ? (
@@ -117,8 +134,8 @@ export default function AssessmentEditor({ open, video, onClose, onSaved }) {
         <div className="space-y-4">
           <div className="grid sm:grid-cols-3 gap-3">
             <label className="field-group sm:col-span-2">
-              <span className="field-label">Assessment title</span>
-              <input className="field" placeholder="e.g. Knowledge check"
+              <span className="field-label">{isQuiz ? 'Quiz' : 'Assessment'} title *</span>
+              <input className="field" placeholder={isQuiz ? 'e.g. Quiz: React Hooks' : 'e.g. Final course assessment'}
                 value={form.title} onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))} />
             </label>
             <label className="field-group">
@@ -128,7 +145,13 @@ export default function AssessmentEditor({ open, video, onClose, onSaved }) {
             </label>
           </div>
 
-          <div className="max-h-[55vh] overflow-y-auto pr-1 space-y-3">
+          <p className="text-xs text-ink-muted">
+            {isQuiz
+              ? `This quiz opens after the learner marks "${lecture.title}" complete.`
+              : 'This final assessment appears after all videos in the course. Videos added later still come before it.'}
+          </p>
+
+          <div className="max-h-[50vh] overflow-y-auto pr-1 space-y-3">
             {form.questions.map((question, questionIndex) => (
               <div key={questionIndex} className="border border-ui-border rounded-lg p-3 space-y-2.5">
                 <div className="flex items-start gap-2">
@@ -165,10 +188,10 @@ export default function AssessmentEditor({ open, video, onClose, onSaved }) {
               <Plus className="w-3.5 h-3.5" /> Add question
             </button>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={handleDelete} disabled={saving} className="btn-danger btn-sm">Delete</button>
+              {assessment && <button type="button" onClick={handleDelete} disabled={saving} className="btn-danger btn-sm">Delete</button>}
               <button type="button" onClick={onClose} className="btn-secondary btn-sm">Cancel</button>
               <button type="button" onClick={handleSave} disabled={saving} className="btn-primary btn-sm flex items-center gap-1.5">
-                <Save className="w-3.5 h-3.5" /> {saving ? 'Saving…' : 'Save assessment'}
+                <Save className="w-3.5 h-3.5" /> {saving ? 'Saving…' : assessment ? `Save ${label}` : `Add ${label}`}
               </button>
             </div>
           </div>

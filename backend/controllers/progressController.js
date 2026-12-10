@@ -33,7 +33,7 @@ const getMyAssessmentProgress = async (req, res) => {
     }
     return res.json([...best.values()].map((row) => ({
       courseId: String(row.course),
-      videoId: String(row.video),
+      videoId: row.video ? String(row.video) : null,
       assessmentId: String(row.assessment._id),
       bestPercentage: row.percentage,
       passed: row.percentage >= (row.assessment.passingScore ?? 60),
