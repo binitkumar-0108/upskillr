@@ -5,6 +5,7 @@ import { courseService } from '../../api/courseService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import CourseCard from '../../components/common/CourseCard';
 import { videoService } from '../../api/videoService';
+import { assessmentService } from '../../api/assessmentService';
 import { BookOpen, ArrowRight, CheckCircle } from 'lucide-react';
 
 export default function LearnerDashboard() {
@@ -25,7 +26,8 @@ export default function LearnerDashboard() {
           const discoverableCourse = availableById.get(course._id);
           const courseVideos = discoverableCourse?.videoCount !== undefined ? null : await videoService.getByCourse(course._id).catch(() => []);
           const videoCount = discoverableCourse?.videoCount ?? courseVideos.length;
-          const assessmentCount = discoverableCourse?.assessmentCount ?? (courseVideos || []).filter((video) => video.hasAssessment).length;
+          const courseAssessments = discoverableCourse?.assessmentCount !== undefined ? null : await assessmentService.getByCourse(course._id).catch(() => []);
+          const assessmentCount = discoverableCourse?.assessmentCount ?? courseAssessments.length;
           return { ...course, videoCount, assessmentCount };
         }));
         if (active) setEnrolledCourses(enrolled);

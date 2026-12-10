@@ -25,7 +25,7 @@ const getVideosByCourse = async (req, res) => {
     }
 
     const videos = await Video.find({ course: courseId }).populate('addedBy', 'name role').sort({ order: 1 });
-    const course = await Course.findById(courseId).select('modules instructor isPublished');
+    const course = await Course.findById(courseId).select('instructor isPublished');
     const assessments = await Assessment.find({ course: courseId }).select('video lectureNumber').lean();
     const assessmentByVideo = new Map(assessments.map((row) => [String(row.video), row]));
     const enrolled = req.user.role !== 'learner' || await Enrollment.exists({ learner: req.user._id, course: courseId });
@@ -43,7 +43,6 @@ const getVideosByCourse = async (req, res) => {
       const assessment = assessmentByVideo.get(String(video._id));
       return {
         ...data,
-        moduleTitle: course?.modules.find((m) => String(m._id) === String(video.module))?.title || null,
         hasAssessment: Boolean(assessment),
         assessmentId: assessment ? String(assessment._id) : null,
         locked,
@@ -84,11 +83,6 @@ const addVideo = async (req, res) => {
       return res.status(400).json({ message: 'Invalid YouTube URL' });
     }
 
-    const moduleId = req.body.module || null;
-    if (moduleId && !course.modules.some((module) => String(module._id) === String(moduleId))) {
-      return res.status(400).json({ message: 'Module does not belong to this course' });
-    }
-
     const last = await Video.findOne({ course: courseId }).sort({ order: -1 }).select('order').lean();
     const thumbnail = getThumbnailUrl(youtubeId);
 
@@ -101,7 +95,6 @@ const addVideo = async (req, res) => {
       subtitle: typeof subtitle === 'string' && subtitle.trim() ? subtitle.trim() : undefined,
       duration: typeof duration === 'string' && duration.trim() ? duration.trim() : undefined,
       order: (last?.order ?? -1) + 1,
-      module: moduleId || undefined,
       addedBy: req.user._id,
     });
 
@@ -159,14 +152,10 @@ const updateVideo = async (req, res) => {
     }
     if (req.user.role !== 'instructor' || String((await Course.findById(video.course))?.instructor) !== String(req.user._id)) return res.status(403).json({ message: 'You cannot edit this video' });
 
-    const { title, description, order, module } = req.body;
+    const { title, description, order } = req.body;
     if (title !== undefined) video.title = title;
     if (description !== undefined) video.description = description;
     if (order !== undefined) video.order = order;
-    if (module !== undefined) {
-      if (module && !(await Course.exists({ _id: video.course, 'modules._id': module }))) return res.status(400).json({ message: 'Module does not belong to this course' });
-      video.module = module || undefined;
-    }
 
     await video.save();
     await video.populate('addedBy', 'name role');

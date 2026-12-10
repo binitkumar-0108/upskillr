@@ -19,10 +19,6 @@ const courseSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
     },
-    modules: [{
-      title: { type: String, required: true, trim: true },
-      order: { type: Number, default: 0 },
-    }],
     isPublished: {
       type: Boolean,
       default: false,

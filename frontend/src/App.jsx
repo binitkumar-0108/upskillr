@@ -21,7 +21,6 @@ import CourseDetailPage from './pages/learner/CourseDetailPage';
 import LearningPage from './pages/learner/LearningPage';
 import MyCoursesPage from './pages/learner/MyCoursesPage';
 import ProfilePage from './pages/learner/ProfilePage';
-import CourseModulesPage from './pages/learner/CourseModulesPage';
 
 // Instructor
 import InstructorDashboard from './pages/instructor/InstructorDashboard';
@@ -83,11 +82,6 @@ function App() {
             {/* Shared course pages — accessible by learner, instructor, admin, superAdmin */}
             <Route path="/courses" element={<CourseCatalogPage />} />
             <Route path="/courses/:id" element={<CourseDetailPage />} />
-            <Route path="/courses/:id/modules" element={
-              <ProtectedRoute roles={['learner']}>
-                <CourseModulesPage />
-              </ProtectedRoute>
-            } />
             <Route path="/learn/:courseId" element={
               <ProtectedRoute roles={['learner', 'instructor', 'admin', 'superAdmin']}>
                 <LearningPage />

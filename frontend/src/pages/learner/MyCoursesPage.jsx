@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { courseService } from '../../api/courseService';
 import { videoService } from '../../api/videoService';
+import { assessmentService } from '../../api/assessmentService';
 import CourseCard from '../../components/common/CourseCard';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { BookOpen, ArrowRight } from 'lucide-react';
@@ -19,8 +20,11 @@ export default function MyCoursesPage() {
       .then(async (enrollments) => {
         if (!active) return;
         const enrolledCourses = await Promise.all(enrollments.filter((row) => row.course?._id).map(async ({ course }) => {
-          const videos = await videoService.getByCourse(course._id).catch(() => []);
-          return { ...course, videoCount: videos.length, assessmentCount: videos.filter((video) => video.hasAssessment).length };
+          const [videos, assessments] = await Promise.all([
+            videoService.getByCourse(course._id).catch(() => []),
+            assessmentService.getByCourse(course._id).catch(() => []),
+          ]);
+          return { ...course, videoCount: videos.length, assessmentCount: assessments.length };
         }));
         if (active) setCourses(enrolledCourses);
       })

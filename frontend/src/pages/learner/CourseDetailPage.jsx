@@ -40,7 +40,7 @@ export default function CourseDetailPage() {
 
   const enrolled   = isEnrolled(id);
   const canPlay = enrolled || ['instructor', 'admin', 'superAdmin'].includes(user?.role);
-  const assessmentCount = videos.filter(v => v.hasAssessment).length;
+  const assessmentCount = course?.assessmentCount ?? videos.filter(v => v.hasAssessment).length;
   const progress   = getCourseProgress(id, videos.length, assessmentCount);
   const avgRating  = allRatings.length ? (allRatings.reduce((s,r)=>s+r.rating,0)/allRatings.length).toFixed(1) : null;
   // Rating eligibility stays exactly as before: every lecture video completed.
@@ -116,7 +116,6 @@ export default function CourseDetailPage() {
                 <button onClick={() => navigate(`/learn/${id}`)} className="btn-primary w-full justify-center">
                   {progress > 0 ? 'Continue Learning' : 'Start Learning'}
                 </button>
-                <button onClick={() => navigate(`/courses/${id}/modules`)} className="btn-secondary w-full justify-center btn-sm">View course modules</button>
                 {user?.role === 'learner' && canRate && !myRating ? (
                   <button onClick={() => setRatingOpen(true)} className="btn-secondary w-full justify-center btn-sm">Rate this course</button>
                 ) : myRating ? (
@@ -156,7 +155,7 @@ export default function CourseDetailPage() {
                   <button onClick={() => canPlay ? navigate(`/learn/${id}?video=${v._id}`) : handleEnroll()} className="flex items-center gap-3 flex-1 min-w-0 text-left group">
                     <div className="w-7 h-7 rounded border border-ui-border bg-pg-canvas flex items-center justify-center text-xs text-ink-muted flex-shrink-0 group-hover:border-accent/40">{canPlay ? <Play className="w-3 h-3" /> : <Lock className="w-3 h-3" />}</div>
                     <div className="flex-1 min-w-0"><p className="text-sm font-medium text-ink truncate group-hover:text-accent">{v.title}</p>{v.description && <p className="text-2xs text-ink-muted truncate mt-0.5">{v.description}</p>}<VideoPublisher addedBy={v.addedBy} /></div>
-                    {v.hasAssessment && <span className="badge badge-blue flex-shrink-0">Assessment</span>}
+                    {v.hasAssessment && <span className="badge badge-blue flex-shrink-0">Quiz</span>}
                     {v.duration && <span className="text-2xs text-ink-muted flex-shrink-0">{v.duration}</span>}
                   </button>
                   {['instructor', 'admin', 'superAdmin'].includes(user?.role) && <button onClick={() => showViews(v)} className="btn-secondary btn-sm flex-shrink-0">Student views</button>}
