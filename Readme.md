@@ -1,6 +1,6 @@
 # UpSkillr
 
-UpSkillr is a MERN learning management system with role-based dashboards, video lessons, notes, assessments, enrollments, and student progress tracking.
+UpSkillr is a full-stack MERN learning management system with role-based dashboards, sequential video lessons, notes with PDF/DOCX attachments, server-graded assessments, course ratings, official document management, and real-time progress tracking.
 
 ## Team
 
@@ -12,10 +12,61 @@ UpSkillr is a MERN learning management system with role-based dashboards, video 
 
 ## Stack
 
-- Frontend: React, Vite, Tailwind CSS
-- Backend: Node.js, Express
-- Database: MongoDB with Mongoose
-- Authentication: JWT
+- **Frontend:** React, Vite, Tailwind CSS, Axios, React Router, Lucide Icons, React Hot Toast
+- **Backend:** Node.js, Express 5, Multer (file uploads)
+- **Database:** MongoDB with Mongoose 9
+- **Authentication & Security:** JWT (`7d` expiry), bcryptjs, role-based access control (RBAC)
+
+## Features
+
+### Existing Features
+- **Authentication & RBAC:** Secure JWT auth with 4 roles (`learner`, `instructor`, `admin`, `superAdmin`), active/inactive account controls, and a one-time Super Admin bootstrap flow locked via `SetupState`.
+- **Instructor Verification Workflow:** Newly registered instructors start as `pending` and must be verified by an Admin or Super Admin (with audit history) before their published courses are visible to learners.
+- **Course Management:** Instructors create draft courses, edit details, publish/unpublish courses (with publication history), and manage content with cascading deletes.
+- **Video Lessons:** YouTube video integration with automatic ID extraction and thumbnail generation, ordering, and per-student video view tracking (`VideoView`).
+- **Sequential Lecture Unlocking:** Server-enforced progression — Lecture 1 is open, a lecture's quiz unlocks after completing the video, and the next lecture unlocks only after completing the video and passing its assessment (locked video IDs are stripped from API responses).
+- **Assessments & Quizzes:** Lecture-linked quizzes and final course assessments with 4-option MCQs, server-side grading, hidden answer keys (`select: false`), configurable passing scores, and attempt history.
+- **Notes:** Written course notes ordered per course, editable by instructors and readable by enrolled learners inside the course player.
+- **Enrollments, Progress & Ratings:** Free enrollment for verified published courses, lesson completion tracking (`LessonProgress`), and 1–5 star course reviews (unlocked after completing all videos).
+- **Analytics & Dashboards:**
+  - *Admin / Super Admin:* live platform totals, recent activity feed, weekly/monthly enrollment trends, user management, and instructor verification panel.
+  - *Instructor:* course overview, active students, completion percentages, weekly/monthly progress & view stats, top videos, recent viewers, and average ratings.
+
+### Document Upload & Note Attachments (New)
+- **Attachments Inside Notes:** Instructors can optionally attach **PDF or DOCX** documents (study guides, syllabus, reference materials) directly inside the **Add / Edit Note** modal on the Course Build page.
+  - Shows selected filename, format badge, and file size before saving.
+  - Supports **replace** and **remove** before submitting.
+  - Displays an **upload progress bar** and toast notifications.
+  - Attachments appear directly with their respective note for both instructors and enrolled learners.
+- **Admin & Super Admin Documents Manager:** Dedicated **Documents** page (`/admin/documents`, `/superadmin/documents`) and per-course **Documents** modal on `AdminCoursesPage` to upload and manage:
+  - Course brochures
+  - Information documents
+  - PDF guides
+  - Course materials & DOCX files
+  - Includes search, scope filter (`Platform-wide` / `Course-attached`), and document type filter.
+- **Security & Validation (50 MB Limit):**
+  - Accepts **only PDF (`.pdf`) and DOCX (`.docx`)** files up to **50 MB per file** (enforced on both frontend and backend).
+  - Validates file extension, MIME type, and file header **magic bytes** (`%PDF-` / `PK\x03\x04`) to reject spoofed files.
+  - Stored with random UUID filenames inside `backend/uploads/documents/` (git-ignored, never served publicly).
+  - Served strictly through authenticated, role- and enrollment-checked API endpoints with `X-Content-Type-Options: nosniff`.
+  - Inline PDF preview modal and safe attachment download for DOCX/PDF files.
+  - Deleting or replacing a note/document/course automatically removes old files from disk.
+
+## Document & Note Attachment APIs
+
+| Method | Endpoint | Access | Purpose |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/courses/:courseId/notes` | Instructor (owner) | Create note (JSON or `multipart/form-data` with optional `file`, max 50 MB) |
+| `PUT` | `/api/notes/:id` | Instructor (owner), Admin, Super Admin | Update note, replace attachment, or remove via `removeAttachment=true` |
+| `DELETE` | `/api/notes/:id` | Instructor (owner), Admin, Super Admin | Delete note and its attached file from disk |
+| `GET` | `/api/courses/:courseId/documents` | Authenticated (role/enrollment checked) | List documents attached to a course |
+| `POST` | `/api/courses/:courseId/documents` | Instructor (owner), Admin, Super Admin | Upload PDF/DOCX document to a course |
+| `GET` | `/api/documents` | Authenticated (role-scoped) | List documents (`?scope=`, `?courseId=`, `?category=`, `?search=`) |
+| `POST` | `/api/documents` | Admin, Super Admin | Upload platform-wide or course-attached official document |
+| `GET` | `/api/documents/:id/view` | Authenticated (authorized) | Stream document inline (`Content-Disposition: inline`) |
+| `GET` | `/api/documents/:id/download` | Authenticated (authorized) | Download document (`Content-Disposition: attachment`) |
+| `PUT` | `/api/documents/:id` | Instructor (owner), Admin, Super Admin | Update document metadata and/or replace file |
+| `DELETE` | `/api/documents/:id` | Instructor (owner), Admin, Super Admin | Delete document metadata and file from disk |
 
 ## Local setup
 
@@ -23,7 +74,7 @@ Prerequisites: Node.js/npm and a MongoDB database that the backend can reach.
 
 1. Copy the environment template to `backend/.env` (keep `.env` local; do not commit it):
 
-   ```env
+   ```powershell
    Copy-Item backend/.env.example backend/.env
    ```
 
@@ -60,10 +111,10 @@ Public registration only allows learner and instructor accounts. It does not all
 
 ## Quick role walkthrough
 
-- **Super Admin:** review platform totals and activity, manage Admin accounts, and browse platform courses.
-- **Admin:** view live user/course/enrollment data, manage user roles and active status, browse courses, and view student-wise video records.
-- **Instructor:** create courses, add videos, notes and assessments, write each MCQ with its options and correct answer, play lessons, and inspect student-wise video views.
-- **Learner:** register, browse courses, enroll, play lessons, read notes, take assessments, and track progress. Enrollments, progress and video-view records are stored in MongoDB.
+- **Super Admin:** review platform totals and activity, manage Admin accounts, verify instructors, browse all courses, and upload/manage official & course documents.
+- **Admin:** view live user/course/enrollment data, manage user roles and active status, verify instructors, browse courses, inspect video view records, and upload/manage official & course documents.
+- **Instructor:** create and publish courses, add videos, notes (with optional PDF/DOCX attachments up to 50 MB), and MCQ assessments, play lessons, and track student progress and video views.
+- **Learner:** register, browse verified published courses, enroll, watch lectures in sequence, read notes, view/download attached PDF/DOCX documents, take server-graded assessments, track progress, and submit course ratings.
 
 ## Checks
 
@@ -75,5 +126,3 @@ npm run lint
 ```
 
 There is currently no backend test script in `backend/package.json`.
-
-
