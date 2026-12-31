@@ -6,11 +6,13 @@ import VideoPlayer from '../../components/common/VideoPlayer';
 import AssessmentPanel from '../../components/common/AssessmentPanel';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import VideoPublisher from '../../components/common/VideoPublisher';
-import { CheckCircle, Circle, ChevronLeft, ChevronRight, ArrowLeft, PanelRight, PlayCircle, ClipboardList, Lock, FileText } from 'lucide-react';
+import { CheckCircle, Circle, ChevronLeft, ChevronRight, ArrowLeft, PanelRight, PlayCircle, ClipboardList, Lock, FileText, Download, File, Paperclip, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { videoService } from '../../api/videoService';
 import { assessmentService } from '../../api/assessmentService';
 import { noteService } from '../../api/noteService';
+import { documentService, formatFileSize } from '../../api/documentService';
+import { triggerBlobDownload } from '../../components/common/DocumentsPanel';
 
 export default function LearningPage() {
   const { courseId } = useParams();
@@ -22,6 +24,7 @@ export default function LearningPage() {
   const [videos, setVideos] = useState([]);
   const [assessments, setAssessments] = useState([]);
   const [notes, setNotes] = useState([]);
+  const [documents, setDocuments] = useState([]);
   const [selection, setSelection] = useState({ type: 'video', id: null });
   const [loading, setLoading] = useState(true);
   const [playlistOpen, setPlaylistOpen] = useState(true);
@@ -31,6 +34,7 @@ export default function LearningPage() {
   const currentVideo = selection.type === 'video' ? videos.find((v) => v._id === selection.id) || null : null;
   const currentAssessment = selection.type === 'assessment' ? assessments.find((a) => a._id === selection.id) || null : null;
   const currentNote = selection.type === 'note' ? notes.find((n) => n._id === selection.id) || null : null;
+  const currentDocument = selection.type === 'document' ? documents.find((d) => d._id === selection.id) || null : null;
   const videoLocked = (video) => Boolean(isLearner && video?.locked);
   const assessmentFor = (videoId) => assessments.find((a) => a.videoId === videoId) || null;
   const standaloneAssessments = assessments.filter((a) => !a.videoId);
@@ -47,9 +51,10 @@ export default function LearningPage() {
       videoService.getByCourse(courseId),
       assessmentService.getByCourse(courseId).catch(() => []),
       noteService.getByCourse(courseId).catch(() => []),
+      documentService.getByCourse(courseId).catch(() => []),
     ])
-      .then(([c, v, a, n]) => {
-        setCourse(c); setVideos(v); setAssessments(a); setNotes(n);
+      .then(([c, v, a, n, d]) => {
+        setCourse(c); setVideos(v); setAssessments(a); setNotes(n); setDocuments(d);
         const requestedAssessment = searchParams.get('assessment');
         const requestedNote = searchParams.get('note');
         const requestedVideo = searchParams.get('video');
@@ -101,6 +106,20 @@ export default function LearningPage() {
   const selectNote = (note) => {
     setSelection({ type: 'note', id: note._id });
     setSearchParams({ note: note._id });
+  };
+
+  const selectDocument = (doc) => {
+    setSelection({ type: 'document', id: doc._id });
+    setSearchParams({ document: doc._id });
+  };
+
+  const handleDownloadDocument = async (doc) => {
+    try {
+      const { blob } = await documentService.fetchBlob(doc._id, 'download');
+      triggerBlobDownload(blob, doc.originalName);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not download document');
+    }
   };
 
   const handleComplete = async () => {
@@ -194,6 +213,66 @@ export default function LearningPage() {
           <h2 className="text-lg font-semibold text-ink mt-2">{currentNote.title}</h2>
           <VideoPublisher addedBy={currentNote.addedBy} className="text-xs text-ink-muted mt-1" />
           <div className="mt-4 text-sm text-ink-secondary leading-relaxed whitespace-pre-wrap">{currentNote.content}</div>
+          {currentNote.attachment && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 p-4 rounded-lg bg-pg-canvas border border-ui-border">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Paperclip className="w-4 h-4 text-accent flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-ink truncate">{currentNote.attachment.originalName}</p>
+                  <p className="text-2xs text-ink-muted mt-0.5">
+                    {currentNote.attachment.extension.toUpperCase()} · {formatFileSize(currentNote.attachment.size)}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {currentNote.attachment.extension === 'pdf' && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        const { blob } = await documentService.fetchBlob(currentNote.attachment._id, 'view');
+                        const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+                        window.open(url, '_blank', 'noopener,noreferrer');
+                        setTimeout(() => URL.revokeObjectURL(url), 60000);
+                      } catch (err) {
+                        toast.error(err.response?.data?.message || 'Could not open attachment');
+                      }
+                    }}
+                    className="btn-secondary btn-sm"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> View
+                  </button>
+                )}
+                <button onClick={() => handleDownloadDocument(currentNote.attachment)} className="btn-primary btn-sm">
+                  <Download className="w-3.5 h-3.5" /> Download
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+    if (selection.type === 'document' && currentDocument) {
+      return (
+        <div className="bg-pg-surface border border-ui-border rounded-lg p-6">
+          <div className="flex items-center gap-2 text-2xs text-ink-muted uppercase tracking-wide">
+            <File className="w-3.5 h-3.5" /> Document · {currentDocument.extension.toUpperCase()}
+          </div>
+          <h2 className="text-lg font-semibold text-ink mt-2">{currentDocument.title}</h2>
+          <VideoPublisher addedBy={currentDocument.uploadedBy} className="text-xs text-ink-muted mt-1" />
+          {currentDocument.description && (
+            <p className="mt-3 text-sm text-ink-secondary leading-relaxed">{currentDocument.description}</p>
+          )}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 p-4 rounded-lg bg-pg-canvas border border-ui-border">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink truncate">{currentDocument.originalName}</p>
+              <p className="text-2xs text-ink-muted mt-0.5">
+                {currentDocument.extension.toUpperCase()} · {formatFileSize(currentDocument.size)} · Uploaded {new Date(currentDocument.createdAt).toLocaleDateString()}
+              </p>
+            </div>
+            <button onClick={() => handleDownloadDocument(currentDocument)} className="btn-primary btn-sm">
+              <Download className="w-3.5 h-3.5" /> Download
+            </button>
+          </div>
         </div>
       );
     }
@@ -359,6 +438,25 @@ export default function LearningPage() {
                         }`}>
                         <FileText className="w-3.5 h-3.5 flex-shrink-0 opacity-70" />
                         <span className="truncate">{note.title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {documents.length > 0 && (
+                <div className="border-t border-ui-border">
+                  <p className="px-4 pt-3 pb-1 text-2xs font-semibold uppercase tracking-wide text-ink-muted">Documents</p>
+                  {documents.map((doc) => {
+                    const active = selection.type === 'document' && selection.id === doc._id;
+                    return (
+                      <button key={doc._id} onClick={() => selectDocument(doc)}
+                        className={`flex w-full items-center gap-2 px-4 py-2 text-xs text-left transition-colors ${
+                          active ? 'bg-accent-light text-accent font-medium' : 'text-ink-secondary hover:bg-pg-canvas'
+                        }`}>
+                        <File className="w-3.5 h-3.5 flex-shrink-0 opacity-70" />
+                        <span className="truncate flex-1">{doc.title}</span>
+                        <span className="text-2xs uppercase text-ink-muted">{doc.extension}</span>
                       </button>
                     );
                   })}

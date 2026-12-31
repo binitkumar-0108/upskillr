@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { courseService } from '../../api/courseService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
-import { Search, Eye, Trash2, RefreshCw } from 'lucide-react';
+import Modal from '../../components/common/Modal';
+import DocumentsPanel from '../../components/common/DocumentsPanel';
+import { Search, Eye, Trash2, RefreshCw, FileText } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
@@ -13,6 +15,7 @@ export default function AdminCoursesPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState('');
+  const [docsCourse, setDocsCourse] = useState(null);
   const navigate = useNavigate();
 
   const loadCourses = useCallback(async () => {
@@ -109,6 +112,9 @@ export default function AdminCoursesPage() {
                 </td>
                 <td className="text-right">
                   <div className="flex items-center justify-end gap-1">
+                    <button onClick={() => setDocsCourse(c)} className="btn-icon" title="Manage documents">
+                      <FileText className="w-4 h-4" />
+                    </button>
                     <button onClick={() => navigate(`/courses/${c._id}`)} className="btn-icon" data-tooltip="View">
                       <Eye className="w-4 h-4" />
                     </button>
@@ -126,6 +132,26 @@ export default function AdminCoursesPage() {
           <p className="text-xs text-ink-muted">Showing {filtered.length} of {courses.length} courses</p>
         </div>
       </div>}
+
+      <Modal
+        open={!!docsCourse}
+        onClose={() => setDocsCourse(null)}
+        title={docsCourse ? `Documents — ${docsCourse.title}` : 'Course Documents'}
+        size="lg"
+      >
+        {docsCourse && (
+          <DocumentsPanel
+            courseId={docsCourse._id}
+            canManage
+            showCategorySelect
+            compact
+            title="Attached Documents"
+            buttonLabel="Upload Document"
+            emptyTitle="No documents attached to this course"
+            emptyDescription="Upload PDF or DOCX brochures, guides, or information documents (max 50 MB)."
+          />
+        )}
+      </Modal>
     </div>
   );
 }

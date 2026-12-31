@@ -34,6 +34,7 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminActivityPage from './pages/admin/AdminActivityPage';
 import UserManagementPage from './pages/admin/UserManagementPage';
 import AdminCoursesPage from './pages/admin/AdminCoursesPage';
+import AdminDocumentsPage from './pages/admin/AdminDocumentsPage';
 
 // Super Admin
 import SuperAdminDashboard from './pages/superAdmin/SuperAdminDashboard';
@@ -142,6 +143,11 @@ function App() {
                 <AdminActivityPage />
               </ProtectedRoute>
             } />
+            <Route path="/admin/documents" element={
+              <ProtectedRoute roles={['admin']}>
+                <AdminDocumentsPage />
+              </ProtectedRoute>
+            } />
 
             {/* Super Admin routes */}
             <Route path="/dashboard/superadmin" element={
@@ -162,6 +168,11 @@ function App() {
             <Route path="/superadmin/courses" element={
               <ProtectedRoute roles={['superAdmin']}>
                 <AdminCoursesPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/superadmin/documents" element={
+              <ProtectedRoute roles={['superAdmin']}>
+                <AdminDocumentsPage />
               </ProtectedRoute>
             } />
           </Route>

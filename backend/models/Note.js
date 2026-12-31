@@ -6,6 +6,7 @@ const noteSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     content: { type: String, trim: true, default: '' },
     order: { type: Number, default: 0 },
+    attachment: { type: mongoose.Schema.Types.ObjectId, ref: 'Document', default: null },
     addedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }

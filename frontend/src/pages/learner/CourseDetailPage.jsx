@@ -9,8 +9,9 @@ import ProgressBar from '../../components/common/ProgressBar';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import VideoPublisher from '../../components/common/VideoPublisher';
 import Modal from '../../components/common/Modal';
+import DocumentsPanel from '../../components/common/DocumentsPanel';
 import toast from 'react-hot-toast';
-import { BookOpen, Play, CheckCircle, Lock, Star, ClipboardList } from 'lucide-react';
+import { BookOpen, Play, CheckCircle, Lock, Star, ClipboardList, FileText } from 'lucide-react';
 
 export default function CourseDetailPage() {
   const { id } = useParams();
@@ -94,6 +95,11 @@ export default function CourseDetailPage() {
               {assessmentCount > 0 && (
                 <span className="flex items-center gap-1.5">
                   <ClipboardList className="w-3.5 h-3.5" /> {assessmentCount} assessment{assessmentCount!==1?'s':''}
+                </span>
+              )}
+              {course.documentCount > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5" /> {course.documentCount} document{course.documentCount!==1?'s':''}
                 </span>
               )}
               {avgRating && (
@@ -182,6 +188,20 @@ export default function CourseDetailPage() {
           </div>
         )}
       </div>
+
+      {canPlay && (
+        <div className="mt-6">
+          <DocumentsPanel
+            courseId={id}
+            canManage={['admin', 'superAdmin'].includes(user?.role)}
+            showCategorySelect={['admin', 'superAdmin'].includes(user?.role)}
+            compact
+            title="Course Documents"
+            emptyTitle="No documents attached"
+            emptyDescription="Uploaded PDF and DOCX brochures, guides, and study materials will appear here."
+          />
+        </div>
+      )}
 
       <Modal open={ratingOpen} onClose={() => setRatingOpen(false)} title="Rate this Course">
         <div className="space-y-4">

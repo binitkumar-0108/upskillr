@@ -23,6 +23,7 @@ const NAV = {
     { to: '/dashboard/admin', label: 'Overview'  },
     { to: '/admin/users',     label: 'Users'     },
     { to: '/admin/courses',   label: 'Courses'   },
+    { to: '/admin/documents', label: 'Documents' },
     { to: '/admin/activity',  label: 'Analytics' },
   ],
   superAdmin: [
@@ -30,6 +31,7 @@ const NAV = {
     { to: '/superadmin/institutes',  label: 'Institutes'     },
     { to: '/superadmin/admins',      label: 'Administrators' },
     { to: '/superadmin/courses',     label: 'All Courses'    },
+    { to: '/superadmin/documents',   label: 'Documents'      },
   ],
 };
 

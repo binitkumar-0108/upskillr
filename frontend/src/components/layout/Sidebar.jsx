@@ -3,7 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import {
   LayoutDashboard, BookOpen, PlaySquare, Users, Settings,
   GraduationCap, PlusCircle, BarChart2, Building2, ShieldCheck,
-  Layers, LogOut, X
+  Layers, LogOut, X, FileText
 } from 'lucide-react';
 
 const NAV_BY_ROLE = {
@@ -24,6 +24,7 @@ const NAV_BY_ROLE = {
     { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { to: '/admin/users', icon: Users, label: 'Users' },
     { to: '/admin/courses', icon: BookOpen, label: 'Courses' },
+    { to: '/admin/documents', icon: FileText, label: 'Documents' },
     { to: '/admin/activity', icon: BarChart2, label: 'Activity' },
     { to: '/profile', icon: Settings, label: 'Profile' },
   ],
@@ -32,6 +33,7 @@ const NAV_BY_ROLE = {
     { to: '/superadmin/institutes', icon: Building2, label: 'Institutes' },
     { to: '/superadmin/admins', icon: ShieldCheck, label: 'Admins' },
     { to: '/superadmin/courses', icon: BookOpen, label: 'All Courses' },
+    { to: '/superadmin/documents', icon: FileText, label: 'Documents' },
     { to: '/profile', icon: Settings, label: 'Profile' },
   ],
 };

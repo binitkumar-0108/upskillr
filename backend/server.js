@@ -31,6 +31,7 @@ app.use('/api/courses', require('./middleware/auth').requireAuth, require('./rou
 app.use('/api/videos', require('./middleware/auth').requireAuth, require('./routes/videoRoutes'));
 app.use('/api/assessments', require('./middleware/auth').requireAuth, require('./routes/assessmentRoutes'));
 app.use('/api/notes', require('./middleware/auth').requireAuth, require('./routes/noteRoutes'));
+app.use('/api/documents', require('./middleware/auth').requireAuth, require('./routes/documentRoutes'));
 
 const PORT = process.env.PORT || 5000;
 

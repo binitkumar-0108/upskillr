@@ -1,16 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { courseService } from '../../api/courseService';
 import { videoService } from '../../api/videoService';
 import { noteService } from '../../api/noteService';
 import { assessmentService } from '../../api/assessmentService';
+import { documentService, formatFileSize, validateDocumentFile } from '../../api/documentService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import Modal from '../../components/common/Modal';
 import VideoPublisher from '../../components/common/VideoPublisher';
 import AssessmentEditor from '../../components/common/AssessmentEditor';
+import { triggerBlobDownload } from '../../components/common/DocumentsPanel';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
-import { ArrowLeft, Plus, Trash2, Edit2, Video, Save, ClipboardList, FileText } from 'lucide-react';
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  Edit2,
+  Video,
+  Save,
+  ClipboardList,
+  FileText,
+  Paperclip,
+  Upload,
+  X,
+  Eye,
+  Download,
+  AlertCircle,
+  ExternalLink,
+} from 'lucide-react';
 
 export default function CourseBuilderPage() {
   const { courseId } = useParams();
@@ -22,13 +40,20 @@ export default function CourseBuilderPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [addVideoOpen, setAddVideoOpen] = useState(false);
-  const [videoForm, setVideoForm] = useState({ title:'', youtubeUrl:'', description:'', withQuiz:false });
+  const [videoForm, setVideoForm] = useState({ title: '', youtubeUrl: '', description: '', withQuiz: false });
   const [addingVideo, setAddingVideo] = useState(false);
   const [editVideo, setEditVideo] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [noteEditor, setNoteEditor] = useState({ open: false, note: null });
   const [noteForm, setNoteForm] = useState({ title: '', content: '' });
+  const [noteFile, setNoteFile] = useState(null);
+  const [noteFileError, setNoteFileError] = useState('');
+  const [removeExistingAttachment, setRemoveExistingAttachment] = useState(false);
+  const [noteUploadProgress, setNoteUploadProgress] = useState(0);
   const [savingNote, setSavingNote] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [busyDocId, setBusyDocId] = useState('');
+  const noteFileInputRef = useRef(null);
   const [assessmentEditor, setAssessmentEditor] = useState({ open: false, assessment: null, lecture: null });
   const [viewingVideo, setViewingVideo] = useState(null);
   const [viewRows, setViewRows] = useState([]);
@@ -51,6 +76,12 @@ export default function CourseBuilderPage() {
       .catch((err) => { setLoadError(err.response?.data?.message || 'Failed to load course'); toast.error('Failed to load course'); })
       .finally(() => setLoading(false));
   }, [courseId]);
+
+  useEffect(() => {
+    return () => {
+      if (previewDoc?.url) URL.revokeObjectURL(previewDoc.url);
+    };
+  }, [previewDoc]);
 
   const refreshContent = async () => {
     const [v, a] = await Promise.all([
@@ -98,13 +129,13 @@ export default function CourseBuilderPage() {
         youtubeUrl: videoForm.youtubeUrl.trim(),
         description: videoForm.description.trim(),
       });
-      setVideos(p=>[...p,v]);
+      setVideos(p => [...p, v]);
       const wantsQuiz = videoForm.withQuiz;
       setAddVideoOpen(false);
-      setVideoForm({ title:'', youtubeUrl:'', description:'', withQuiz:false });
+      setVideoForm({ title: '', youtubeUrl: '', description: '', withQuiz: false });
       toast.success('Video added');
       if (wantsQuiz) setAssessmentEditor({ open: true, assessment: null, lecture: v });
-    } catch (err) { toast.error(err.response?.data?.message||'Failed to add video'); }
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to add video'); }
     finally { setAddingVideo(false); }
   };
 
@@ -112,8 +143,8 @@ export default function CourseBuilderPage() {
     if (!window.confirm(`Delete "${v.title}"? Its quiz is deleted too.`)) return;
     try {
       await videoService.remove(v._id);
-      setVideos(p=>p.filter(x=>x._id!==v._id));
-      setAssessments(p=>p.filter(a=>a.videoId!==v._id));
+      setVideos(p => p.filter(x => x._id !== v._id));
+      setAssessments(p => p.filter(a => a.videoId !== v._id));
       toast.success('Video deleted');
     }
     catch { toast.error('Failed to delete'); }
@@ -121,35 +152,130 @@ export default function CourseBuilderPage() {
 
   const handleSaveEdit = async () => {
     try {
-      const updated = await videoService.update(editVideo._id, { title:editForm.title, description:editForm.description, order:editForm.order });
-      setVideos(p=>p.map(v=>v._id===updated._id?updated:v));
+      const updated = await videoService.update(editVideo._id, { title: editForm.title, description: editForm.description, order: editForm.order });
+      setVideos(p => p.map(v => v._id === updated._id ? updated : v));
       setEditVideo(null); toast.success('Video updated');
     } catch { toast.error('Failed to update'); }
   };
 
   const openNote = (note = null) => {
     setNoteForm({ title: note?.title || '', content: note?.content || '' });
+    setNoteFile(null);
+    setNoteFileError('');
+    setRemoveExistingAttachment(false);
+    setNoteUploadProgress(0);
+    if (noteFileInputRef.current) noteFileInputRef.current.value = '';
     setNoteEditor({ open: true, note });
+  };
+
+  const closeNoteModal = () => {
+    if (savingNote) return;
+    setNoteEditor({ open: false, note: null });
+    setNoteFile(null);
+    setNoteFileError('');
+    setRemoveExistingAttachment(false);
+    setNoteUploadProgress(0);
+    if (noteFileInputRef.current) noteFileInputRef.current.value = '';
+  };
+
+  const handleNoteFileSelect = (file) => {
+    if (!file) return;
+    const error = validateDocumentFile(file);
+    if (error) {
+      setNoteFileError(error);
+      setNoteFile(null);
+      if (noteFileInputRef.current) noteFileInputRef.current.value = '';
+      return;
+    }
+    setNoteFileError('');
+    setNoteFile(file);
+    setRemoveExistingAttachment(false);
+  };
+
+  const handleRemoveSelectedFile = () => {
+    setNoteFile(null);
+    setNoteFileError('');
+    if (noteFileInputRef.current) noteFileInputRef.current.value = '';
   };
 
   const handleSaveNote = async () => {
     if (!noteForm.title.trim()) return toast.error('Note title is required');
     if (!noteForm.content.trim()) return toast.error('Note content is required');
+    if (noteFile) {
+      const error = validateDocumentFile(noteFile);
+      if (error) {
+        setNoteFileError(error);
+        return;
+      }
+    }
+
     setSavingNote(true);
+    setNoteUploadProgress(0);
     try {
-      const payload = { title: noteForm.title.trim(), content: noteForm.content.trim() };
+      let payload;
+      if (noteFile || removeExistingAttachment) {
+        payload = new FormData();
+        payload.append('title', noteForm.title.trim());
+        payload.append('content', noteForm.content.trim());
+        if (noteFile) payload.append('file', noteFile);
+        if (removeExistingAttachment && !noteFile) payload.append('removeAttachment', 'true');
+      } else {
+        payload = { title: noteForm.title.trim(), content: noteForm.content.trim() };
+      }
+
       if (noteEditor.note) {
-        const saved = await noteService.update(noteEditor.note._id, payload);
+        const saved = await noteService.update(noteEditor.note._id, payload, noteFile ? setNoteUploadProgress : undefined);
         setNotes((prev) => prev.map((note) => (note._id === saved._id ? saved : note)));
         toast.success('Note updated');
       } else {
-        const saved = await noteService.add(courseId, payload);
+        const saved = await noteService.add(courseId, payload, noteFile ? setNoteUploadProgress : undefined);
         setNotes((prev) => [...prev, saved]);
         toast.success('Note added');
       }
-      setNoteEditor({ open: false, note: null });
-    } catch (err) { toast.error(err.response?.data?.message || 'Could not save the note'); }
-    finally { setSavingNote(false); }
+      setSavingNote(false);
+      closeNoteModal();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not save the note');
+      setNoteUploadProgress(0);
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const handleViewAttachment = async (attachment) => {
+    setBusyDocId(`${attachment._id}-view`);
+    try {
+      const { blob, contentType } = await documentService.fetchBlob(attachment._id, 'view');
+      if (attachment.extension === 'pdf' || contentType.includes('pdf')) {
+        if (previewDoc?.url) URL.revokeObjectURL(previewDoc.url);
+        const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+        setPreviewDoc({ attachment, url });
+      } else {
+        triggerBlobDownload(blob, attachment.originalName);
+        toast.success('DOCX files download for viewing');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not open attachment');
+    } finally {
+      setBusyDocId('');
+    }
+  };
+
+  const handleDownloadAttachment = async (attachment) => {
+    setBusyDocId(`${attachment._id}-download`);
+    try {
+      const { blob } = await documentService.fetchBlob(attachment._id, 'download');
+      triggerBlobDownload(blob, attachment.originalName);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not download attachment');
+    } finally {
+      setBusyDocId('');
+    }
+  };
+
+  const closePreview = () => {
+    if (previewDoc?.url) URL.revokeObjectURL(previewDoc.url);
+    setPreviewDoc(null);
   };
 
   const handleDeleteNote = async (note) => {
@@ -183,6 +309,7 @@ export default function CourseBuilderPage() {
   const quizzes = assessments.filter((row) => row.videoId);
   const finalAssessments = assessments.filter((row) => !row.videoId);
   const quizFor = (videoId) => quizzes.find((row) => row.videoId === videoId) || null;
+  const existingAttachment = noteEditor.note?.attachment && !removeExistingAttachment ? noteEditor.note.attachment : null;
 
   return (
     <div className="page-chrome animate-fade-in">
@@ -197,7 +324,7 @@ export default function CourseBuilderPage() {
             <h1 className="page-title">{course.title}</h1>
             <p className="text-sm text-ink-secondary mt-0.5">
               {course.category && <><span className="font-medium">{course.category}</span> · </>}
-              {videos.length} video{videos.length!==1?'s':''} · {quizzes.length} quiz{quizzes.length!==1?'zes':''} · {notes.length} note{notes.length!==1?'s':''} · {finalAssessments.length} assessment{finalAssessments.length!==1?'s':''}
+              {videos.length} video{videos.length !== 1 ? 's' : ''} · {quizzes.length} quiz{quizzes.length !== 1 ? 'zes' : ''} · {notes.length} note{notes.length !== 1 ? 's' : ''} · {finalAssessments.length} assessment{finalAssessments.length !== 1 ? 's' : ''}
             </p>
             <span className={`badge mt-2 inline-flex ${course.isPublished ? 'badge-green' : 'badge-yellow'}`}>{course.isPublished ? 'Published' : 'Draft'}</span>
           </div>
@@ -259,7 +386,7 @@ export default function CourseBuilderPage() {
                       className="btn-secondary btn-sm" title={quizFor(v._id) ? 'Edit this video quiz' : 'Add a quiz for this video'}>
                       <ClipboardList className="w-3.5 h-3.5" /> {quizFor(v._id) ? 'Edit quiz' : 'Add quiz'}
                     </button>
-                    <button onClick={() => { setEditVideo(v); setEditForm({ title:v.title, description:v.description||'', order:v.order }); }}
+                    <button onClick={() => { setEditVideo(v); setEditForm({ title: v.title, description: v.description || '', order: v.order }); }}
                       className="btn-icon text-ink-secondary">
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
@@ -275,7 +402,7 @@ export default function CourseBuilderPage() {
         </div>
 
         <div className="grid lg:grid-cols-2 gap-6">
-          {/* Notes */}
+          {/* Notes (includes optional PDF/DOCX attachment) */}
           <div className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden h-fit">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-ui-border">
               <div className="flex items-center gap-2">
@@ -289,20 +416,57 @@ export default function CourseBuilderPage() {
             {notes.length === 0 ? (
               <div className="px-5 py-8 text-center">
                 <p className="text-sm text-ink-secondary">No notes yet</p>
-                <p className="text-xs text-ink-muted mt-1">Add written notes that learners can read in the course.</p>
+                <p className="text-xs text-ink-muted mt-1">
+                  Attach PDF or DOCX study guides, syllabus, or reference materials for enrolled learners.
+                </p>
               </div>
             ) : (
               <div className="divide-y divide-ui-border">
                 {notes.map((note) => (
-                  <div key={note._id} className="flex items-start justify-between gap-3 px-5 py-3 hover:bg-pg-canvas">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-ink truncate">{note.title}</p>
-                      <p className="text-2xs text-ink-muted line-clamp-2 mt-0.5">{note.content}</p>
+                  <div key={note._id} className="px-5 py-3 hover:bg-pg-canvas">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-ink truncate">{note.title}</p>
+                        <p className="text-2xs text-ink-muted line-clamp-2 mt-0.5">{note.content}</p>
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button onClick={() => openNote(note)} title="Edit note" className="btn-icon text-ink-secondary"><Edit2 className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => handleDeleteNote(note)} title="Delete note" className="btn-icon text-st-danger hover:bg-st-danger-b"><Trash2 className="w-3.5 h-3.5" /></button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <button onClick={() => openNote(note)} title="Edit note" className="btn-icon text-ink-secondary"><Edit2 className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => handleDeleteNote(note)} title="Delete note" className="btn-icon text-st-danger hover:bg-st-danger-b"><Trash2 className="w-3.5 h-3.5" /></button>
-                    </div>
+
+                    {note.attachment && (
+                      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-md border border-ui-border bg-pg-canvas px-3 py-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Paperclip className="w-3.5 h-3.5 text-ink-muted flex-shrink-0" />
+                          <span className="text-xs text-ink truncate">{note.attachment.originalName}</span>
+                          <span className={`badge uppercase flex-shrink-0 ${note.attachment.extension === 'pdf' ? 'badge-red' : 'badge-blue'}`}>
+                            {note.attachment.extension}
+                          </span>
+                          <span className="text-2xs text-ink-muted flex-shrink-0 hidden sm:inline">
+                            {formatFileSize(note.attachment.size)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          <button
+                            onClick={() => handleViewAttachment(note.attachment)}
+                            disabled={busyDocId === `${note.attachment._id}-view`}
+                            title={note.attachment.extension === 'pdf' ? 'View PDF' : 'Open DOCX'}
+                            className="btn-icon text-ink-secondary hover:text-accent"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDownloadAttachment(note.attachment)}
+                            disabled={busyDocId === `${note.attachment._id}-download`}
+                            title="Download attachment"
+                            className="btn-icon text-ink-secondary hover:text-accent"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -362,22 +526,22 @@ export default function CourseBuilderPage() {
           <div className="field-group">
             <label className="field-label">Video title *</label>
             <input className="field" placeholder="e.g. Introduction to React Hooks"
-              value={videoForm.title} onChange={e=>setVideoForm(p=>({...p,title:e.target.value}))} />
+              value={videoForm.title} onChange={e => setVideoForm(p => ({ ...p, title: e.target.value }))} />
           </div>
           <div className="field-group">
             <label className="field-label">YouTube URL *</label>
             <input className="field" placeholder="https://www.youtube.com/watch?v=…"
-              value={videoForm.youtubeUrl} onChange={e=>setVideoForm(p=>({...p,youtubeUrl:e.target.value}))} />
+              value={videoForm.youtubeUrl} onChange={e => setVideoForm(p => ({ ...p, youtubeUrl: e.target.value }))} />
           </div>
           <div className="field-group">
             <label className="field-label">Description</label>
             <textarea className="field resize-none h-20" placeholder="Short description…"
-              value={videoForm.description} onChange={e=>setVideoForm(p=>({...p,description:e.target.value}))} />
+              value={videoForm.description} onChange={e => setVideoForm(p => ({ ...p, description: e.target.value }))} />
           </div>
           <label className="flex items-center gap-2 text-sm text-ink-secondary">
             <input type="checkbox" className="accent-accent"
               checked={videoForm.withQuiz}
-              onChange={e=>setVideoForm(p=>({...p,withQuiz:e.target.checked}))} />
+              onChange={e => setVideoForm(p => ({ ...p, withQuiz: e.target.checked }))} />
             Add a quiz for this video
           </label>
           <div className="flex gap-3 pt-2">
@@ -395,17 +559,17 @@ export default function CourseBuilderPage() {
           <div className="space-y-4">
             <div className="field-group">
               <label className="field-label">Title</label>
-              <input className="field" value={editForm.title} onChange={e=>setEditForm(p=>({...p,title:e.target.value}))} />
+              <input className="field" value={editForm.title} onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))} />
             </div>
             <div className="field-group">
               <label className="field-label">Description</label>
               <textarea className="field resize-none h-20" value={editForm.description}
-                onChange={e=>setEditForm(p=>({...p,description:e.target.value}))} />
+                onChange={e => setEditForm(p => ({ ...p, description: e.target.value }))} />
             </div>
             <div className="field-group">
               <label className="field-label">Order</label>
               <input type="number" className="field w-24" value={editForm.order}
-                onChange={e=>setEditForm(p=>({...p,order:parseInt(e.target.value)}))} />
+                onChange={e => setEditForm(p => ({ ...p, order: parseInt(e.target.value) }))} />
             </div>
             <div className="flex gap-3 pt-2">
               <button onClick={handleSaveEdit} className="btn-primary flex-1 flex items-center justify-center gap-2">
@@ -417,24 +581,179 @@ export default function CourseBuilderPage() {
         )}
       </Modal>
 
-      {/* Note Modal */}
-      <Modal open={noteEditor.open} onClose={() => setNoteEditor({ open: false, note: null })} title={noteEditor.note ? 'Edit Note' : 'Add Note'}>
+      {/* Add / Edit Note Modal (with optional PDF/DOCX Attachment up to 50 MB) */}
+      <Modal open={noteEditor.open} onClose={closeNoteModal} title={noteEditor.note ? 'Edit Note' : 'Add Note'}>
         <div className="space-y-4">
           <label className="field-group">
             <span className="field-label">Note title *</span>
-            <input className="field" placeholder="e.g. Quick reference: React Hooks"
-              value={noteForm.title} onChange={(event) => setNoteForm((prev) => ({ ...prev, title: event.target.value }))} />
+            <input
+              className="field"
+              placeholder="e.g. Quick reference: React Hooks"
+              value={noteForm.title}
+              disabled={savingNote}
+              onChange={(event) => setNoteForm((prev) => ({ ...prev, title: event.target.value }))}
+            />
           </label>
           <label className="field-group">
             <span className="field-label">Note content *</span>
-            <textarea className="field resize-none h-48" placeholder="Write the note for your learners…"
-              value={noteForm.content} onChange={(event) => setNoteForm((prev) => ({ ...prev, content: event.target.value }))} />
+            <textarea
+              className="field resize-none h-40"
+              placeholder="Write the note for your learners…"
+              value={noteForm.content}
+              disabled={savingNote}
+              onChange={(event) => setNoteForm((prev) => ({ ...prev, content: event.target.value }))}
+            />
           </label>
+
+          {/* Optional Attach Document field */}
+          <div className="field-group">
+            <span className="field-label">Attach Document (optional · PDF or DOCX, max 50 MB)</span>
+            <input
+              ref={noteFileInputRef}
+              type="file"
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              className="hidden"
+              disabled={savingNote}
+              onChange={(event) => handleNoteFileSelect(event.target.files?.[0])}
+            />
+
+            {noteFile ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-ui-border bg-pg-canvas px-3 py-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Paperclip className="w-4 h-4 text-accent flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-ink truncate">{noteFile.name}</p>
+                    <p className="text-2xs text-ink-muted">
+                      {noteFile.name.split('.').pop()?.toUpperCase()} · {formatFileSize(noteFile.size)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <button
+                    type="button"
+                    disabled={savingNote}
+                    onClick={() => noteFileInputRef.current?.click()}
+                    className="btn-secondary btn-sm"
+                  >
+                    Replace
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingNote}
+                    onClick={handleRemoveSelectedFile}
+                    title="Remove attachment"
+                    className="btn-icon text-st-danger hover:bg-st-danger-b"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ) : existingAttachment ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-ui-border bg-pg-canvas px-3 py-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Paperclip className="w-4 h-4 text-ink-secondary flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-ink truncate">{existingAttachment.originalName}</p>
+                    <p className="text-2xs text-ink-muted">
+                      {existingAttachment.extension.toUpperCase()} · {formatFileSize(existingAttachment.size)} · Current attachment
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <button
+                    type="button"
+                    disabled={savingNote}
+                    onClick={() => noteFileInputRef.current?.click()}
+                    className="btn-secondary btn-sm"
+                  >
+                    Replace
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingNote}
+                    onClick={() => setRemoveExistingAttachment(true)}
+                    title="Remove attachment"
+                    className="btn-icon text-st-danger hover:bg-st-danger-b"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={savingNote}
+                onClick={() => noteFileInputRef.current?.click()}
+                className="w-full rounded-lg border border-dashed border-ui-border-strong bg-pg-canvas px-4 py-3 text-left hover:border-accent/60 transition-colors flex items-center gap-3"
+              >
+                <Upload className="w-4 h-4 text-ink-muted flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-ink">Choose a PDF or DOCX file</p>
+                  <p className="text-2xs text-ink-muted">Attach PDF or DOCX study guides, syllabus, or reference materials (max 50 MB).</p>
+                </div>
+              </button>
+            )}
+
+            {noteFileError && (
+              <p className="text-xs text-st-danger flex items-center gap-1 mt-1.5">
+                <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" /> {noteFileError}
+              </p>
+            )}
+          </div>
+
+          {savingNote && noteFile && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-ink-secondary">
+                <span>Uploading attachment…</span>
+                <span>{noteUploadProgress}%</span>
+              </div>
+              <div className="w-full h-2 bg-pg-canvas border border-ui-border rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-accent transition-all duration-150"
+                  style={{ width: `${noteUploadProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
+
           <div className="flex gap-3">
-            <button onClick={handleSaveNote} disabled={savingNote} className="btn-primary flex-1">{savingNote ? 'Saving…' : noteEditor.note ? 'Save note' : 'Add note'}</button>
-            <button onClick={() => setNoteEditor({ open: false, note: null })} className="btn-secondary">Cancel</button>
+            <button onClick={handleSaveNote} disabled={savingNote} className="btn-primary flex-1">
+              {savingNote
+                ? (noteFile ? `Uploading ${noteUploadProgress}%…` : 'Saving…')
+                : (noteEditor.note ? 'Save note' : 'Add note')}
+            </button>
+            <button onClick={closeNoteModal} disabled={savingNote} className="btn-secondary">Cancel</button>
           </div>
         </div>
+      </Modal>
+
+      {/* PDF Attachment Preview Modal */}
+      <Modal
+        open={!!previewDoc}
+        onClose={closePreview}
+        title={previewDoc?.attachment?.originalName || 'Document Preview'}
+        size="xl"
+      >
+        {previewDoc && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+              <span>{previewDoc.attachment.extension.toUpperCase()} · {formatFileSize(previewDoc.attachment.size)}</span>
+              <div className="flex items-center gap-2">
+                <a href={previewDoc.url} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
+                  <ExternalLink className="w-3.5 h-3.5" /> Open in tab
+                </a>
+                <button onClick={() => handleDownloadAttachment(previewDoc.attachment)} className="btn-primary btn-sm">
+                  <Download className="w-3.5 h-3.5" /> Download
+                </button>
+              </div>
+            </div>
+            <iframe
+              src={previewDoc.url}
+              title={previewDoc.attachment.originalName}
+              className="w-full h-[65vh] border border-ui-border rounded-lg bg-pg-canvas"
+            />
+          </div>
+        )}
       </Modal>
 
       <Modal open={!!viewingVideo} onClose={() => setViewingVideo(null)} title={`Students who viewed ${viewingVideo?.title || ''}`}>
