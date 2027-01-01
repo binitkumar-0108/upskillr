@@ -206,17 +206,22 @@ export default function LearningPage() {
     }
     if (selection.type === 'note' && currentNote) {
       return (
-        <div className="bg-pg-surface border border-ui-border rounded-lg p-6">
-          <div className="flex items-center gap-2 text-2xs text-ink-muted uppercase tracking-wide">
-            <FileText className="w-3.5 h-3.5" /> Note
-          </div>
-          <h2 className="text-lg font-semibold text-ink mt-2">{currentNote.title}</h2>
-          <VideoPublisher addedBy={currentNote.addedBy} className="text-xs text-ink-muted mt-1" />
-          <div className="mt-4 text-sm text-ink-secondary leading-relaxed whitespace-pre-wrap">{currentNote.content}</div>
+        <div className="group relative overflow-hidden rounded-2xl border border-ui-border bg-pg-surface shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-xl">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-accent via-sky-400 to-emerald-400" />
+          <div className="p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-accent/15 bg-accent-light px-3 py-1.5 text-2xs font-semibold uppercase tracking-wider text-accent">
+                <FileText className="h-3.5 w-3.5" /> Course note
+              </div>
+              {currentNote.attachment && <span className="inline-flex items-center gap-1.5 rounded-full bg-pg-canvas px-3 py-1.5 text-2xs font-medium text-ink-secondary"><File className="h-3.5 w-3.5" /> Resource attached</span>}
+            </div>
+            <h2 className="mt-4 text-xl font-semibold tracking-tight text-ink sm:text-2xl">{currentNote.title}</h2>
+            <VideoPublisher addedBy={currentNote.addedBy} className="mt-2 text-xs text-ink-muted" />
+            <div className="mt-5 rounded-xl border border-ui-border/70 bg-pg-canvas/70 p-4 text-sm leading-7 text-ink-secondary whitespace-pre-wrap sm:p-5">{currentNote.content}</div>
           {currentNote.attachment && (
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 p-4 rounded-lg bg-pg-canvas border border-ui-border">
+            <div className="mt-4 flex flex-col gap-3 rounded-xl border border-ui-border bg-white/70 p-4 transition-colors hover:border-accent/30 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Paperclip className="w-4 h-4 text-accent flex-shrink-0" />
+                <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-accent-light"><Paperclip className="w-4 h-4 text-accent" /></span>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-ink truncate">{currentNote.attachment.originalName}</p>
                   <p className="text-2xs text-ink-muted mt-0.5">
@@ -224,7 +229,7 @@ export default function LearningPage() {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full items-center gap-2 sm:w-auto">
                 {currentNote.attachment.extension === 'pdf' && (
                   <button
                     onClick={async () => {
@@ -237,17 +242,18 @@ export default function LearningPage() {
                         toast.error(err.response?.data?.message || 'Could not open attachment');
                       }
                     }}
-                    className="btn-secondary btn-sm"
+                    className="btn-secondary btn-sm flex-1 justify-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:flex-none"
                   >
                     <Eye className="w-3.5 h-3.5" /> View
                   </button>
                 )}
-                <button onClick={() => handleDownloadDocument(currentNote.attachment)} className="btn-primary btn-sm">
+                <button onClick={() => handleDownloadDocument(currentNote.attachment)} className="btn-primary btn-sm flex-1 justify-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:flex-none">
                   <Download className="w-3.5 h-3.5" /> Download
                 </button>
               </div>
             </div>
           )}
+          </div>
         </div>
       );
     }
@@ -427,17 +433,21 @@ export default function LearningPage() {
               })}
 
               {notes.length > 0 && (
-                <div className="border-t border-ui-border">
-                  <p className="px-4 pt-3 pb-1 text-2xs font-semibold uppercase tracking-wide text-ink-muted">Notes</p>
+                <div className="border-t border-ui-border bg-gradient-to-b from-pg-canvas/70 to-transparent px-2 pb-2">
+                  <div className="flex items-center justify-between px-2 pb-2 pt-4">
+                    <p className="text-2xs font-semibold uppercase tracking-wider text-ink-muted">Notes</p>
+                    <span className="rounded-full bg-accent-light px-2 py-0.5 text-2xs font-semibold text-accent">{notes.length}</span>
+                  </div>
                   {notes.map((note) => {
                     const active = selection.type === 'note' && selection.id === note._id;
                     return (
                       <button key={note._id} onClick={() => selectNote(note)}
-                        className={`flex w-full items-center gap-2 px-4 py-2 text-xs text-left transition-colors ${
-                          active ? 'bg-accent-light text-accent font-medium' : 'text-ink-secondary hover:bg-pg-canvas'
+                        className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs transition-all duration-200 hover:translate-x-0.5 ${
+                          active ? 'border-accent/20 bg-accent-light font-semibold text-accent shadow-sm' : 'border-transparent text-ink-secondary hover:border-ui-border hover:bg-pg-surface hover:text-ink'
                         }`}>
-                        <FileText className="w-3.5 h-3.5 flex-shrink-0 opacity-70" />
-                        <span className="truncate">{note.title}</span>
+                        <span className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg transition-colors ${active ? 'bg-white/70' : 'bg-pg-surface text-ink-muted group-hover:text-accent'}`}><FileText className="h-3.5 w-3.5" /></span>
+                        <span className="min-w-0 flex-1 truncate font-medium">{note.title}</span>
+                        {note.attachment && <Paperclip className="h-3 w-3 flex-shrink-0 text-ink-muted" />}
                       </button>
                     );
                   })}

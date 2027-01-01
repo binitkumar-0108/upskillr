@@ -403,43 +403,53 @@ export default function CourseBuilderPage() {
 
         <div className="grid lg:grid-cols-2 gap-6">
           {/* Notes (includes optional PDF/DOCX attachment) */}
-          <div className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden h-fit">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-ui-border">
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-ink-secondary" />
-                <h2 className="text-sm font-semibold text-ink">Notes ({notes.length})</h2>
+          <div className="h-fit overflow-hidden rounded-2xl border border-ui-border bg-pg-surface shadow-sm transition-shadow duration-300 hover:shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ui-border bg-gradient-to-r from-accent-light/70 via-pg-surface to-pg-surface px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-accent shadow-sm ring-1 ring-accent/10">
+                  <FileText className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-semibold tracking-tight text-ink">Course notes</h2>
+                  <p className="mt-0.5 text-xs text-ink-muted">{notes.length} resource{notes.length !== 1 ? 's' : ''} for your learners</p>
+                </div>
               </div>
-              <button onClick={() => openNote(null)} className="btn-secondary btn-sm">
-                <Plus className="w-3.5 h-3.5" /> Add
+              <button onClick={() => openNote(null)} className="btn-primary btn-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                <Plus className="w-3.5 h-3.5" /> Add note
               </button>
             </div>
             {notes.length === 0 ? (
-              <div className="px-5 py-8 text-center">
-                <p className="text-sm text-ink-secondary">No notes yet</p>
-                <p className="text-xs text-ink-muted mt-1">
+              <div className="px-5 py-10 text-center">
+                <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-light text-accent"><FileText className="h-5 w-5" /></span>
+                <p className="text-sm font-semibold text-ink">No notes yet</p>
+                <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-ink-muted">
                   Attach PDF or DOCX study guides, syllabus, or reference materials for enrolled learners.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-ui-border">
+              <div className="grid gap-3 p-4 sm:grid-cols-2">
                 {notes.map((note) => (
-                  <div key={note._id} className="px-5 py-3 hover:bg-pg-canvas">
+                  <div key={note._id} className="group relative overflow-hidden rounded-xl border border-ui-border bg-white/70 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:bg-white hover:shadow-lg">
+                    <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-accent/0 via-accent/50 to-emerald-400/0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-ink truncate">{note.title}</p>
-                        <p className="text-2xs text-ink-muted line-clamp-2 mt-0.5">{note.content}</p>
+                        <div className="mb-2 flex items-center gap-2">
+                          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-accent-light text-accent"><FileText className="h-3.5 w-3.5" /></span>
+                          <p className="truncate text-sm font-semibold tracking-tight text-ink">{note.title}</p>
+                        </div>
+                        <p className="line-clamp-3 text-xs leading-relaxed text-ink-muted">{note.content}</p>
                       </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <button onClick={() => openNote(note)} title="Edit note" className="btn-icon text-ink-secondary"><Edit2 className="w-3.5 h-3.5" /></button>
-                        <button onClick={() => handleDeleteNote(note)} title="Delete note" className="btn-icon text-st-danger hover:bg-st-danger-b"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <div className="flex flex-shrink-0 items-center gap-1">
+                        <button onClick={() => openNote(note)} title="Edit note" aria-label={`Edit ${note.title}`} className="btn-icon text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent-light hover:text-accent"><Edit2 className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => handleDeleteNote(note)} title="Delete note" aria-label={`Delete ${note.title}`} className="btn-icon text-st-danger transition-all duration-200 hover:-translate-y-0.5 hover:bg-st-danger-b"><Trash2 className="w-3.5 h-3.5" /></button>
                       </div>
                     </div>
 
                     {note.attachment && (
-                      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-md border border-ui-border bg-pg-canvas px-3 py-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Paperclip className="w-3.5 h-3.5 text-ink-muted flex-shrink-0" />
-                          <span className="text-xs text-ink truncate">{note.attachment.originalName}</span>
+                      <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-ui-border bg-pg-canvas/80 px-3 py-2.5 transition-colors group-hover:border-accent/20">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-white text-accent"><Paperclip className="w-3.5 h-3.5" /></span>
+                          <span className="truncate text-xs font-medium text-ink">{note.attachment.originalName}</span>
                           <span className={`badge uppercase flex-shrink-0 ${note.attachment.extension === 'pdf' ? 'badge-red' : 'badge-blue'}`}>
                             {note.attachment.extension}
                           </span>
@@ -447,12 +457,12 @@ export default function CourseBuilderPage() {
                             {formatFileSize(note.attachment.size)}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1 flex-shrink-0">
+                        <div className="flex flex-shrink-0 items-center gap-1">
                           <button
                             onClick={() => handleViewAttachment(note.attachment)}
                             disabled={busyDocId === `${note.attachment._id}-view`}
                             title={note.attachment.extension === 'pdf' ? 'View PDF' : 'Open DOCX'}
-                            className="btn-icon text-ink-secondary hover:text-accent"
+                            className="btn-icon text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-accent"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
@@ -460,7 +470,7 @@ export default function CourseBuilderPage() {
                             onClick={() => handleDownloadAttachment(note.attachment)}
                             disabled={busyDocId === `${note.attachment._id}-download`}
                             title="Download attachment"
-                            className="btn-icon text-ink-secondary hover:text-accent"
+                            className="btn-icon text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-accent"
                           >
                             <Download className="w-3.5 h-3.5" />
                           </button>
