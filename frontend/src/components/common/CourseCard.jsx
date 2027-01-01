@@ -39,7 +39,17 @@ export default function CourseCard({ course, enrolled = false, progress = 0 }) {
         )}
 
         {enrolled ? (
-          <ProgressBar value={progress} showLabel={false} />
+          <div className="space-y-2 pt-1">
+            <ProgressBar value={progress} showLabel />
+            <div className="flex items-center justify-between">
+              <span className={`badge ${progress === 100 ? 'badge-green' : progress > 0 ? 'badge-blue' : 'badge-gray'}`}>
+                {progress === 100 ? 'Completed' : progress > 0 ? 'In progress' : 'Not started'}
+              </span>
+              <span className="text-2xs text-ink-muted group-hover:text-accent font-medium transition-colors">
+                {progress === 100 ? 'Review →' : progress > 0 ? 'Continue →' : 'Start →'}
+              </span>
+            </div>
+          </div>
         ) : (
           <div className="flex items-center justify-between pt-1">
             <span className={course.isPublished ? 'badge badge-green' : 'badge badge-yellow'}>

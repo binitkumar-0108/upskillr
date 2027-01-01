@@ -6,6 +6,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import CourseCard from '../../components/common/CourseCard';
 import { videoService } from '../../api/videoService';
 import { assessmentService } from '../../api/assessmentService';
+import { progressService } from '../../api/progressService';
 import { BookOpen, ArrowRight, CheckCircle } from 'lucide-react';
 
 export default function LearnerDashboard() {
@@ -17,18 +18,20 @@ export default function LearnerDashboard() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([courseService.getAll(), courseService.getMyEnrollments()])
-      .then(async ([availableCourses, enrollmentRows]) => {
+    Promise.all([courseService.getAll(), courseService.getMyEnrollments(), progressService.getMyCourses().catch(() => [])])
+      .then(async ([availableCourses, enrollmentRows, courseProgressRows]) => {
         if (!active) return;
         setCourses(availableCourses);
         const availableById = new Map(availableCourses.map((course) => [course._id, course]));
+        const progressByCourse = new Map(courseProgressRows.map((row) => [row.courseId, row]));
         const enrolled = await Promise.all(enrollmentRows.filter((row) => row.course?._id).map(async ({ course }) => {
           const discoverableCourse = availableById.get(course._id);
-          const courseVideos = discoverableCourse?.videoCount !== undefined ? null : await videoService.getByCourse(course._id).catch(() => []);
-          const videoCount = discoverableCourse?.videoCount ?? courseVideos.length;
-          const courseAssessments = discoverableCourse?.assessmentCount !== undefined ? null : await assessmentService.getByCourse(course._id).catch(() => []);
-          const assessmentCount = discoverableCourse?.assessmentCount ?? courseAssessments.length;
-          return { ...course, videoCount, assessmentCount };
+          const serverProgress = progressByCourse.get(course._id);
+          const courseVideos = (serverProgress || discoverableCourse?.videoCount !== undefined) ? null : await videoService.getByCourse(course._id).catch(() => []);
+          const videoCount = serverProgress?.totalVideos ?? discoverableCourse?.videoCount ?? courseVideos.length;
+          const courseAssessments = (serverProgress || discoverableCourse?.assessmentCount !== undefined) ? null : await assessmentService.getByCourse(course._id).catch(() => []);
+          const assessmentCount = serverProgress?.totalAssessments ?? discoverableCourse?.assessmentCount ?? courseAssessments.length;
+          return { ...course, videoCount, assessmentCount, serverProgress: serverProgress?.progress };
         }));
         if (active) setEnrolledCourses(enrolled);
       })
@@ -38,8 +41,9 @@ export default function LearnerDashboard() {
   }, []);
 
   const enrolledIds    = new Set(enrolledCourses.map(course => course._id));
-  const completed      = enrolledCourses.filter(c => getCourseProgress(c._id, c.videoCount || 0, c.assessmentCount || 0) === 100).length;
-  const inProgress     = enrolledCourses.filter(c => { const p = getCourseProgress(c._id, c.videoCount || 0, c.assessmentCount || 0); return p > 0 && p < 100; }).length;
+  const progressFor    = (c) => c.serverProgress ?? getCourseProgress(c._id, c.videoCount || 0, c.assessmentCount || 0);
+  const completed      = enrolledCourses.filter(c => progressFor(c) === 100).length;
+  const inProgress     = enrolledCourses.filter(c => { const p = progressFor(c); return p > 0 && p < 100; }).length;
 
   if (loading) return <div className="flex justify-center py-32"><LoadingSpinner size="lg" /></div>;
   if (loadError) return <div className="page-chrome py-16 text-center"><p className="text-sm text-st-danger">{loadError}</p></div>;
@@ -87,7 +91,7 @@ export default function LearnerDashboard() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {enrolledCourses.slice(0, 3).map(c => (
-              <CourseCard key={c._id} course={c} enrolled progress={getCourseProgress(c._id, c.videoCount || 0, c.assessmentCount || 0)} />
+              <CourseCard key={c._id} course={c} enrolled progress={progressFor(c)} />
             ))}
           </div>
         </div>

@@ -137,7 +137,7 @@ export function AuthProvider({ children }) {
     const prefix = `${user._id}_${courseId}_`;
     const completedVideos = Object.keys(progress).filter((k) => k.startsWith(prefix)).length;
     const completedAssessments = Object.keys(assessmentProgress).filter((k) => k.startsWith(prefix) && assessmentProgress[k]?.passed).length;
-    return Math.round(((completedVideos + completedAssessments) / activities) * 100);
+    return Math.min(100, Math.round(((completedVideos + completedAssessments) / activities) * 100));
   };
 
   return (
