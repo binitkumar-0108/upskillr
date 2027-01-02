@@ -1,5 +1,7 @@
 # UpSkillr
 
+[UpSkillr v1.0](https://upskillr-518b2.web.app)
+
 UpSkillr is a full-stack MERN learning management system with role-based dashboards, sequential video lessons, notes with PDF/DOCX attachments, server-graded assessments, course ratings, and real-time progress tracking.
 
 ## Team
