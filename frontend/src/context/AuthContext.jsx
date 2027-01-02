@@ -88,6 +88,29 @@ export function AuthProvider({ children }) {
     } catch (error) { return { success: false, message: error.response?.data?.message || 'Unable to set up Super Admin' }; }
   };
 
+  const updateProfile = async (name) => {
+    try {
+      const { data } = await api.patch('/auth/me', { name });
+      setUser((prev) => {
+        const next = { ...prev, ...data.user };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+      return { success: true, user: data.user };
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || 'Could not update profile' };
+    }
+  };
+
+  const changePassword = async (currentPassword, newPassword) => {
+    try {
+      const { data } = await api.patch('/auth/password', { currentPassword, newPassword });
+      return { success: true, message: data.message };
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || 'Could not update password' };
+    }
+  };
+
   const logout = () => {
     setUser(null);
     localStorage.removeItem(STORAGE_KEY);
@@ -161,6 +184,8 @@ export function AuthProvider({ children }) {
         login,
         register,
         setupSuperAdmin,
+        updateProfile,
+        changePassword,
         logout,
         isEnrolled,
         enrollmentsLoading: learnerRole === 'learner' && loadedLearnerId !== learnerId,

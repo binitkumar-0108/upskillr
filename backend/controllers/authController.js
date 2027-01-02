@@ -57,4 +57,34 @@ const bootstrapSuperAdmin = async (req, res) => {
   }
 };
 
-module.exports = { register, login, bootstrapSuperAdmin };
+const updateProfile = async (req, res) => {
+  try {
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    if (!name) return res.status(400).json({ message: 'Name is required' });
+    if (name.length > 100) return res.status(400).json({ message: 'Name must be 100 characters or fewer' });
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: 'Account not found' });
+    user.name = name;
+    await user.save();
+    return res.json({ user: { _id: user._id, name: user.name, email: user.email, role: user.role, verificationStatus: user.verificationStatus, profileImage: '' } });
+  } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
+};
+
+const changePassword = async (req, res) => {
+  try {
+    const currentPassword = typeof req.body.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
+    const minLength = ['admin', 'superAdmin'].includes(req.user.role) ? 8 : 6;
+    if (!currentPassword || !newPassword) return res.status(400).json({ message: 'Current password and new password are required' });
+    if (newPassword.length < minLength) return res.status(400).json({ message: `New password must be at least ${minLength} characters` });
+    if (currentPassword === newPassword) return res.status(400).json({ message: 'New password must be different from current password' });
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: 'Account not found' });
+    if (!(await bcrypt.compare(currentPassword, user.password))) return res.status(400).json({ message: 'Current password is incorrect' });
+    user.password = await bcrypt.hash(newPassword, 12);
+    await user.save();
+    return res.json({ message: 'Password updated' });
+  } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
+};
+
+module.exports = { register, login, bootstrapSuperAdmin, updateProfile, changePassword };
