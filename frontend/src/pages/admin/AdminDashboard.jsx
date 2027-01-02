@@ -23,7 +23,7 @@ export default function AdminDashboard() {
 
   const { counts } = summary;
   return <div className="page-chrome animate-fade-in">
-    <div className="page-header"><div><h1 className="page-title">Overview</h1><p className="text-sm text-ink-secondary mt-0.5">Admin dashboard · live platform data</p></div><div className="flex gap-2"><Link to="/admin/users" className="btn-secondary btn-sm">Manage Users</Link><Link to="/admin/courses" className="btn-primary btn-sm">View Courses</Link></div></div>
+    <div className="page-header"><div><h1 className="page-title">Overview</h1><p className="text-sm text-ink-secondary mt-0.5">Admin dashboard · live platform data</p></div><div className="flex flex-wrap gap-2"><Link to="/admin/users" className="btn-secondary btn-sm">Manage Users</Link><Link to="/admin/users?create=admin" className="btn-secondary btn-sm">+ Add Admin</Link><Link to="/admin/courses" className="btn-primary btn-sm">View Courses</Link></div></div>
     <div className="bg-pg-surface border border-ui-border rounded-lg p-5 mb-6 grid grid-cols-2 sm:flex sm:flex-wrap gap-4 sm:gap-8">
       <div><p className="text-3xl font-bold text-ink">{counts.totalUsers.toLocaleString()}</p><p className="text-xs text-ink-secondary mt-0.5">Total users <span className="text-st-success font-medium">({counts.activeUserCount} active)</span></p></div><div className="w-px bg-ui-border self-stretch hidden sm:block" />
       <div><p className="text-3xl font-bold text-ink">{counts.instructorCount.toLocaleString()}</p><p className="text-xs text-ink-secondary mt-0.5">Instructors</p></div><div className="w-px bg-ui-border self-stretch hidden sm:block" />

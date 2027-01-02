@@ -91,7 +91,6 @@ export default function LoginPage() {
               Don't have an account?{' '}
               <Link to="/register" replace state={{ fromHome: true }} className="text-accent font-medium hover:underline">Create one</Link>
             </p>
-            <p className="text-xs text-ink-muted mt-2"><Link to="/setup/super-admin" className="hover:text-accent hover:underline">Initial Super Admin setup</Link></p>
           </div>
         </div>
       </>

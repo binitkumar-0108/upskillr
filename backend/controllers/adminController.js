@@ -15,7 +15,7 @@ const createAdmin = async (req, res) => {
     const normalizedEmail = email.trim().toLowerCase();
     if (await User.exists({ email: normalizedEmail })) return res.status(409).json({ message: 'Email already registered' });
     const admin = await User.create({ name: name.trim(), email: normalizedEmail, password: await bcrypt.hash(password, 12), role: 'admin' });
-    res.status(201).json({ _id: admin._id, name: admin.name, email: admin.email, role: admin.role, createdAt: admin.createdAt });
+    res.status(201).json({ _id: admin._id, name: admin.name, email: admin.email, role: admin.role, isActive: admin.isActive !== false, createdAt: admin.createdAt });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ message: 'Email already registered' });
     res.status(500).json({ message: error.message || 'Server error' });
