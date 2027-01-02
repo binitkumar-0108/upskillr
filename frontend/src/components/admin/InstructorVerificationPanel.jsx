@@ -63,7 +63,7 @@ export default function InstructorVerificationPanel() {
         </div>
       </header>
       {loading ? <div className="py-12 flex justify-center"><LoadingSpinner /></div> : error ? <div className="p-8 text-center"><p className="text-sm text-st-danger mb-3">{error}</p><button onClick={() => load()} className="btn-secondary btn-sm">Try again</button></div> : instructors.length === 0 ? <p className="px-5 py-10 text-center text-sm text-ink-muted">No instructors match these filters.</p> : (
-        <div className="overflow-x-auto"><table className="data-table min-w-[760px]"><thead><tr><th>Instructor</th><th>Verification</th><th>History</th><th className="text-right">Update status</th></tr></thead><tbody>
+        <div className="overflow-x-auto"><table className="data-table verification-table"><thead><tr><th>Instructor</th><th>Verification</th><th>History</th><th className="text-right">Update status</th></tr></thead><tbody>
           {instructors.map((instructor) => {
             const status = instructor.verificationStatus || 'pending';
             const latest = instructor.verificationHistory?.at(-1);

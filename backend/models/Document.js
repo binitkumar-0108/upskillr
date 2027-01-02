@@ -36,6 +36,8 @@ const documentSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
+    // Older uploads only have a local fileName.
+    gridFsId: { type: mongoose.Schema.Types.ObjectId },
     mimeType: {
       type: String,
       required: true,

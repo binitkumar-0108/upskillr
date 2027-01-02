@@ -7,6 +7,8 @@ import AppLayout from './components/layout/AppLayout';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 
 // Auth
+import HomePage from './pages/HomePage';
+import AuthLayout from './pages/auth/AuthLayout';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import SuperAdminSetupPage from './pages/auth/SuperAdminSetupPage';
@@ -34,7 +36,6 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminActivityPage from './pages/admin/AdminActivityPage';
 import UserManagementPage from './pages/admin/UserManagementPage';
 import AdminCoursesPage from './pages/admin/AdminCoursesPage';
-import AdminDocumentsPage from './pages/admin/AdminDocumentsPage';
 
 // Super Admin
 import SuperAdminDashboard from './pages/superAdmin/SuperAdminDashboard';
@@ -47,23 +48,27 @@ function App() {
       <AuthProvider>
         <Toaster
           position="top-right"
+          containerStyle={{ top: 68 }}
           toastOptions={{
             style: {
-              background: '#FFFFFF',
-              color: '#1A1917',
-              border: '1px solid #E5E3DF',
+              background: 'rgb(var(--pg-surface))',
+              color: 'rgb(var(--ink))',
+              border: '1px solid rgb(var(--ui-border))',
               boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
               fontSize: '13px',
               borderRadius: '6px',
             },
-            success: { iconTheme: { primary: '#1A7A4A', secondary: '#fff' } },
-            error:   { iconTheme: { primary: '#C0392B', secondary: '#fff' } },
+            success: { iconTheme: { primary: 'rgb(var(--st-success))', secondary: 'rgb(var(--pg-surface))' } },
+            error:   { iconTheme: { primary: 'rgb(var(--st-danger))', secondary: 'rgb(var(--pg-surface))' } },
           }}
         />
         <Routes>
           {/* Public routes */}
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/" element={<HomePage />} />
+          <Route element={<AuthLayout />}>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+          </Route>
           <Route path="/setup/super-admin" element={<SuperAdminSetupPage />} />
 
           {/* Protected routes — all roles */}
@@ -143,11 +148,6 @@ function App() {
                 <AdminActivityPage />
               </ProtectedRoute>
             } />
-            <Route path="/admin/documents" element={
-              <ProtectedRoute roles={['admin']}>
-                <AdminDocumentsPage />
-              </ProtectedRoute>
-            } />
 
             {/* Super Admin routes */}
             <Route path="/dashboard/superadmin" element={
@@ -170,15 +170,9 @@ function App() {
                 <AdminCoursesPage />
               </ProtectedRoute>
             } />
-            <Route path="/superadmin/documents" element={
-              <ProtectedRoute roles={['superAdmin']}>
-                <AdminDocumentsPage />
-              </ProtectedRoute>
-            } />
           </Route>
 
           {/* Fallback */}
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AuthProvider>

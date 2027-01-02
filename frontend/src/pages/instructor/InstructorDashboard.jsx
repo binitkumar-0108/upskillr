@@ -45,22 +45,22 @@ export default function InstructorDashboard() {
       </div>
 
       {/* Summary */}
-      <div className="bg-pg-surface border border-ui-border rounded-lg p-5 mb-6 flex flex-wrap gap-8">
+      <div className="bg-pg-surface border border-ui-border rounded-lg p-5 mb-6 grid grid-cols-2 sm:flex sm:flex-wrap gap-4 sm:gap-8">
         <div>
           <p className="text-3xl font-bold text-ink">{courses.length}</p>
           <p className="text-xs text-ink-secondary mt-0.5">Courses created</p>
         </div>
-        <div className="w-px bg-border self-stretch" />
+        <div className="w-px bg-ui-border self-stretch hidden sm:block" />
         <div>
           <p className="text-3xl font-bold text-ink">{courses.filter(c=>c.isPublished).length}</p>
           <p className="text-xs text-ink-secondary mt-0.5">Published</p>
         </div>
-        <div className="w-px bg-border self-stretch hidden sm:block" />
+        <div className="w-px bg-ui-border self-stretch hidden sm:block" />
         <div>
           <p className="text-3xl font-bold text-ink">{overview?.activeStudents ?? 0}</p>
           <p className="text-xs text-ink-secondary mt-0.5">Active students</p>
         </div>
-        <div className="w-px bg-border self-stretch hidden sm:block" />
+        <div className="w-px bg-ui-border self-stretch hidden sm:block" />
         <div>
           <p className="text-3xl font-bold text-ink">{overview?.avgRating ?? '—'}</p>
           <p className="text-xs text-ink-secondary mt-0.5">Avg. course rating</p>
@@ -85,7 +85,7 @@ export default function InstructorDashboard() {
               </Link>
             </div>
           ) : (
-            <table className="data-table">
+            <table className="data-table course-table">
               <thead><tr>
                 <th>Title</th>
                 <th className="hidden sm:table-cell">Category</th>

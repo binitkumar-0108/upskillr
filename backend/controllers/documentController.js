@@ -1,10 +1,11 @@
-const fs = require('fs');
+const { pipeline } = require('node:stream/promises');
 const mongoose = require('mongoose');
 const Document = require('../models/Document');
+const Note = require('../models/Note');
 const Course = require('../models/Course');
 const Enrollment = require('../models/Enrollment');
-const User = require('../models/User');
-const { safeUnlink, removeStoredFile, resolveStoredPath } = require('../middleware/uploadDocument');
+const { safeUnlink } = require('../middleware/uploadDocument');
+const { saveUpload, openFile, deleteFile } = require('../utils/documentStorage');
 
 const { DOCUMENT_CATEGORIES } = Document;
 const isStaffAdmin = (user) => ['admin', 'superAdmin'].includes(user.role);
@@ -63,15 +64,12 @@ const listCourseDocuments = async (req, res) => {
   try {
     const { courseId } = req.params;
     if (!mongoose.Types.ObjectId.isValid(courseId)) return res.status(404).json({ message: 'Course not found' });
-    const course = await Course.findById(courseId).select('instructor isPublished');
+    const course = await Course.findById(courseId).select('instructor');
     if (!course) return res.status(404).json({ message: 'Course not found' });
 
     if (req.user.role === 'learner') {
       const enrolled = await Enrollment.exists({ learner: req.user._id, course: courseId });
-      if (!enrolled) {
-        const verified = await User.exists({ _id: course.instructor, role: 'instructor', verificationStatus: 'verified', isActive: { $ne: false } });
-        if (!course.isPublished || !verified) return res.status(404).json({ message: 'Course not found' });
-      }
+      if (!enrolled) return res.status(403).json({ message: 'Enroll in this course to access its documents' });
     } else if (req.user.role === 'instructor' && String(course.instructor) !== String(req.user._id)) {
       return res.status(403).json({ message: 'You can only view documents of your own courses' });
     }
@@ -122,7 +120,7 @@ const uploadCourseDocument = async (req, res) => {
     }
 
     const last = await Document.findOne({ course: courseId }).sort({ order: -1 }).select('order').lean();
-    const doc = await Document.create({
+    const doc = new Document({
       course: courseId,
       title,
       description,
@@ -136,6 +134,7 @@ const uploadCourseDocument = async (req, res) => {
       uploadedBy: req.user._id,
       uploadedByRole: req.user.role,
     });
+    await saveUpload(doc, req.file);
     await doc.populate('uploadedBy', 'name role');
     await doc.populate('course', 'title');
     return res.status(201).json(formatDocument(doc));
@@ -225,7 +224,7 @@ const uploadPlatformDocument = async (req, res) => {
       courseId = course._id;
     }
 
-    const doc = await Document.create({
+    const doc = new Document({
       course: courseId,
       title,
       description,
@@ -238,6 +237,7 @@ const uploadPlatformDocument = async (req, res) => {
       uploadedBy: req.user._id,
       uploadedByRole: req.user.role,
     });
+    await saveUpload(doc, req.file);
     await doc.populate('uploadedBy', 'name role');
     await doc.populate('course', 'title');
     return res.status(201).json(formatDocument(doc));
@@ -282,16 +282,21 @@ const serveDocument = (disposition) => async (req, res) => {
     const loaded = await loadAuthorizedDocument(req, { manage: false });
     if (loaded.status) return res.status(loaded.status).json({ message: loaded.message });
     const { doc } = loaded;
-    const filePath = resolveStoredPath(doc.fileName);
-    if (!filePath || !fs.existsSync(filePath)) {
-      return res.status(404).json({ message: 'Document file is missing on server' });
+    const stream = await openFile(doc);
+    if (!stream) {
+      return res.status(404).json({
+        code: 'FILE_UNAVAILABLE',
+        message: 'The file is missing from storage. Ask the instructor or an administrator to upload it again.',
+      });
     }
     const safeName = sanitizeDownloadName(doc.originalName);
     res.setHeader('Content-Type', doc.mimeType);
     res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    return res.sendFile(filePath);
+    res.setHeader('Content-Length', doc.size);
+    await pipeline(stream, res);
   } catch (error) {
+    if (res.headersSent || res.destroyed) return;
     return res.status(500).json({ message: error.message || 'Server error' });
   }
 };
@@ -335,18 +340,18 @@ const updateDocument = async (req, res) => {
       doc.category = category;
     }
 
-    let oldFileName = null;
     if (req.file && req.fileMeta) {
-      oldFileName = doc.fileName;
+      const previous = { gridFsId: doc.gridFsId, fileName: doc.fileName };
       doc.originalName = req.file.originalname;
       doc.fileName = req.file.filename;
       doc.mimeType = req.fileMeta.mime;
       doc.extension = req.fileMeta.ext;
       doc.size = req.file.size;
+      await saveUpload(doc, req.file);
+      await deleteFile(previous);
+    } else {
+      await doc.save();
     }
-
-    await doc.save();
-    if (oldFileName) removeStoredFile(oldFileName);
 
     await doc.populate('uploadedBy', 'name role');
     await doc.populate('course', 'title');
@@ -365,9 +370,9 @@ const deleteDocument = async (req, res) => {
     const loaded = await loadAuthorizedDocument(req, { manage: true });
     if (loaded.status) return res.status(loaded.status).json({ message: loaded.message });
     const { doc } = loaded;
-    const fileName = doc.fileName;
     await doc.deleteOne();
-    removeStoredFile(fileName);
+    await Note.updateMany({ attachment: doc._id }, { $set: { attachment: null } });
+    await deleteFile(doc);
     return res.json({ message: 'Document deleted successfully' });
   } catch (error) {
     return res.status(500).json({ message: error.message || 'Server error' });

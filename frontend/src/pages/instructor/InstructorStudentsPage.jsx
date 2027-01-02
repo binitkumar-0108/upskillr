@@ -68,24 +68,24 @@ export default function InstructorStudentsPage() {
           </div>
 
           {/* Summary strip */}
-          <div className="bg-pg-surface border border-ui-border rounded-lg p-4 mb-4 flex gap-8">
+          <div className="bg-pg-surface border border-ui-border rounded-lg p-4 mb-4 flex flex-wrap gap-4 sm:gap-8">
             <div>
               <p className="text-2xl font-bold text-ink">{students.length}</p>
               <p className="text-xs text-ink-secondary">Enrolled</p>
             </div>
-            <div className="w-px bg-border self-stretch" />
+            <div className="w-px bg-ui-border self-stretch hidden sm:block" />
             <div>
               <p className="text-2xl font-bold text-ink">{completedCount}</p>
               <p className="text-xs text-ink-secondary">Completed</p>
             </div>
-            <div className="w-px bg-border self-stretch hidden sm:block" />
+            <div className="w-px bg-ui-border self-stretch hidden sm:block" />
             <div>
               <p className="text-2xl font-bold text-ink">{avgProgress}%</p>
               <p className="text-xs text-ink-secondary">Avg. progress</p>
             </div>
           </div>
 
-          <div className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden">
+          <div className="bg-pg-surface border border-ui-border rounded-lg overflow-x-auto">
             {studentsLoading ? (
               <div className="py-16 flex justify-center"><LoadingSpinner /></div>
             ) : students.length === 0 ? (

@@ -11,50 +11,37 @@ export default {
         mono: ['JetBrains Mono', 'monospace'],
       },
       colors: {
-        // Page backgrounds
-        'pg-canvas':  '#F7F6F3',
-        'pg-surface': '#FFFFFF',
-
-        // Border shades
-        'ui-border':        '#E5E3DF',
-        'ui-border-strong': '#C9C6C0',
-
-        // Text hierarchy
-        ink: {
-          DEFAULT:   '#1A1917',
-          secondary: '#6B6860',
-          muted:     '#9C9890',
-          inverse:   '#F7F6F3',
-        },
-
-        // Primary accent — institutional blue
-        accent: {
-          DEFAULT: '#0F4C81',
-          light:   '#E8F0F8',
-          hover:   '#0A3D6B',
-          muted:   '#6899C4',
-        },
-
-        // App header
-        header: {
-          bg:     '#1A1917',
-          text:   '#F0EEE9',
-          muted:  '#8A877F',
-          hover:  '#2C2A27',
-          active: '#0F4C81',
-        },
-
-        // Status colors
-        st: {
-          success:    '#1A7A4A',
-          'success-b':'#EDF7F2',
-          warning:    '#A05A00',
-          'warning-b':'#FEF6E8',
-          danger:     '#C0392B',
-          'danger-b': '#FDECEA',
-          info:       '#0F4C81',
-          'info-b':   '#E8F0F8',
-        },
+        'pg-canvas': 'rgb(var(--pg-canvas) / <alpha-value>)',
+        'pg-surface': 'rgb(var(--pg-surface) / <alpha-value>)',
+        'ui-border': 'rgb(var(--ui-border) / <alpha-value>)',
+        'ui-border-strong': 'rgb(var(--ui-border-strong) / <alpha-value>)',
+        'ink': 'rgb(var(--ink) / <alpha-value>)',
+        'ink-secondary': 'rgb(var(--ink-secondary) / <alpha-value>)',
+        'ink-muted': 'rgb(var(--ink-muted) / <alpha-value>)',
+        'ink-inverse': 'rgb(var(--ink-inverse) / <alpha-value>)',
+        'accent': 'rgb(var(--accent) / <alpha-value>)',
+        'accent-light': 'rgb(var(--accent-light) / <alpha-value>)',
+        'accent-hover': 'rgb(var(--accent-hover) / <alpha-value>)',
+        'accent-muted': 'rgb(var(--accent-muted) / <alpha-value>)',
+        'action': 'rgb(var(--action) / <alpha-value>)',
+        'action-hover': 'rgb(var(--action-hover) / <alpha-value>)',
+        'header-bg': 'rgb(var(--header-bg) / <alpha-value>)',
+        'header-text': 'rgb(var(--header-text) / <alpha-value>)',
+        'header-muted': 'rgb(var(--header-muted) / <alpha-value>)',
+        'header-hover': 'rgb(var(--header-hover) / <alpha-value>)',
+        'st-success': 'rgb(var(--st-success) / <alpha-value>)',
+        'st-success-b': 'rgb(var(--st-success-b) / <alpha-value>)',
+        'st-warning': 'rgb(var(--st-warning) / <alpha-value>)',
+        'st-warning-b': 'rgb(var(--st-warning-b) / <alpha-value>)',
+        'st-danger': 'rgb(var(--st-danger) / <alpha-value>)',
+        'st-danger-b': 'rgb(var(--st-danger-b) / <alpha-value>)',
+        'home-page': 'rgb(var(--home-page) / <alpha-value>)',
+        'home-hero': 'rgb(var(--home-hero) / <alpha-value>)',
+        'home-card': 'rgb(var(--home-card) / <alpha-value>)',
+        'home-brand': 'rgb(var(--home-brand) / <alpha-value>)',
+        'home-button': 'rgb(var(--home-button) / <alpha-value>)',
+        'home-hover': 'rgb(var(--home-hover) / <alpha-value>)',
+        'home-label': 'rgb(var(--home-label) / <alpha-value>)',
       },
       fontSize: {
         '2xs': ['11px', { lineHeight: '16px' }],

@@ -1,3 +1,4 @@
+import ThemeToggle from '../../components/common/ThemeToggle';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GraduationCap, KeyRound } from 'lucide-react';
@@ -18,8 +19,10 @@ export default function SuperAdminSetupPage() {
     if (result.success) { toast.success('Super Admin account created'); navigate(ROLE_HOME[result.user.role] || '/dashboard', { replace: true }); }
     else toast.error(result.message);
   };
-  return <div className="min-h-screen bg-pg-canvas flex items-center justify-center p-4"><div className="w-full max-w-md">
-    <div className="text-center mb-8"><div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-accent mb-4"><GraduationCap className="w-5 h-5 text-white" /></div><h1 className="text-xl font-bold text-ink">Initial Super Admin setup</h1><p className="text-sm text-ink-secondary mt-1">Create the first platform administrator</p></div>
+  return <div className="relative min-h-screen bg-pg-canvas flex items-center justify-center px-4 py-20">
+    <div className="absolute right-4 top-4 sm:right-6 sm:top-6"><ThemeToggle /></div>
+    <div className="w-full max-w-md">
+    <div className="text-center mb-8"><div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-action mb-4"><GraduationCap className="w-5 h-5 text-white" /></div><h1 className="text-xl font-bold text-ink">Initial Super Admin setup</h1><p className="text-sm text-ink-secondary mt-1">Create the first platform administrator</p></div>
     <form onSubmit={onSubmit} className="bg-pg-surface border border-ui-border rounded-lg shadow-surface p-6 space-y-4">
       <div className="field-group"><label className="field-label">Full name</label><input name="name" className="field" value={form.name} onChange={onChange} required /></div>
       <div className="field-group"><label className="field-label">Email address</label><input name="email" type="email" className="field" value={form.email} onChange={onChange} required /></div>

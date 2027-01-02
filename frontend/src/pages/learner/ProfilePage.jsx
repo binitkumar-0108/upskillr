@@ -24,12 +24,12 @@ export default function ProfilePage() {
       <div className="max-w-2xl space-y-6">
         {/* Profile card */}
         <div className="bg-pg-surface border border-ui-border rounded-lg p-6">
-          <div className="flex items-start gap-5">
-            <div className="w-14 h-14 rounded-lg bg-accent flex items-center justify-center
+          <div className="flex flex-col sm:flex-row items-start gap-4">
+            <div className="w-14 h-14 rounded-lg bg-action flex items-center justify-center
                             text-white text-xl font-bold flex-shrink-0">
               {user?.name?.[0]?.toUpperCase()}
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="w-full sm:flex-1 min-w-0">
               {editing ? (
                 <input className="field text-base font-semibold mb-2" value={name}
                   onChange={e => setName(e.target.value)} autoFocus />

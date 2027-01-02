@@ -2,7 +2,7 @@ export default function VideoPlayer({ youtubeId, title }) {
   if (!youtubeId) {
     return (
       <div className="youtube-container flex items-center justify-center">
-        <p className="text-sm text-ink-muted absolute">No video available</p>
+        <p className="text-sm text-white">No video available</p>
       </div>
     );
   }

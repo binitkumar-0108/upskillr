@@ -9,7 +9,7 @@ const Assessment = require('../models/Assessment');
 const AssessmentAttempt = require('../models/AssessmentAttempt');
 const Note = require('../models/Note');
 const Document = require('../models/Document');
-const { removeStoredFile } = require('../middleware/uploadDocument');
+const { deleteFile } = require('../utils/documentStorage');
 
 /**
  * 1. getAllCourses
@@ -22,9 +22,10 @@ const getAllCourses = async (req, res) => {
       const verifiedInstructors = await User.find({ role: 'instructor', verificationStatus: 'verified', isActive: { $ne: false } }).distinct('_id');
       query = { isPublished: true, instructor: { $in: verifiedInstructors } };
     }
-    let courseQuery = Course.find(query).sort({ createdAt: -1 });
-    if (['admin', 'superAdmin'].includes(req.user.role)) courseQuery = courseQuery.populate('instructor', 'name role verificationStatus');
-    const courses = await courseQuery;
+    const instructorFields = ['admin', 'superAdmin'].includes(req.user.role)
+      ? 'name role verificationStatus'
+      : 'name';
+    const courses = await Course.find(query).sort({ createdAt: -1 }).populate('instructor', instructorFields);
     const videoCounts = await Video.aggregate([{ $match: { course: { $in: courses.map((course) => course._id) } } }, { $group: { _id: '$course', count: { $sum: 1 } } }]);
     const counts = new Map(videoCounts.map((item) => [String(item._id), item.count]));
     const assessmentCounts = await Assessment.aggregate([{ $match: { course: { $in: courses.map((course) => course._id) } } }, { $group: { _id: '$course', count: { $sum: 1 } } }]);
@@ -175,9 +176,9 @@ const deleteCourse = async (req, res) => {
     await AssessmentAttempt.deleteMany({ course: id });
     await Assessment.deleteMany({ course: id });
     await Note.deleteMany({ course: id });
-    const courseDocs = await Document.find({ course: id }).select('fileName').lean();
+    const courseDocs = await Document.find({ course: id }).select('fileName gridFsId').lean();
     await Document.deleteMany({ course: id });
-    courseDocs.forEach((doc) => removeStoredFile(doc.fileName));
+    for (const doc of courseDocs) await deleteFile(doc);
     const VideoView = require('../models/VideoView');
     await VideoView.deleteMany({ course: id });
     const deletedCount = deleteResult.deletedCount || 0;

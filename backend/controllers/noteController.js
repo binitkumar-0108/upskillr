@@ -3,13 +3,33 @@ const Note = require('../models/Note');
 const Course = require('../models/Course');
 const Enrollment = require('../models/Enrollment');
 const Document = require('../models/Document');
-const { safeUnlink, removeStoredFile } = require('../middleware/uploadDocument');
+const { safeUnlink } = require('../middleware/uploadDocument');
+const { saveUpload, deleteFile } = require('../utils/documentStorage');
 
 const canManage = (course, user) => ['admin', 'superAdmin'].includes(user.role)
   || (user.role === 'instructor' && String(course.instructor) === String(user._id));
 
 const cleanupReqFile = (req) => {
   if (req.file?.path) safeUnlink(req.file.path);
+};
+
+const createAttachment = (req, { course, title, content }) => saveUpload(new Document({
+  course,
+  title,
+  description: content.slice(0, 1000),
+  category: 'course_material',
+  originalName: req.file.originalname,
+  fileName: req.file.filename,
+  mimeType: req.fileMeta.mime,
+  extension: req.fileMeta.ext,
+  size: req.file.size,
+  uploadedBy: req.user._id,
+  uploadedByRole: req.user.role,
+}), req.file);
+
+const discardAttachment = async (doc) => {
+  await doc.deleteOne();
+  await deleteFile(doc);
 };
 
 const formatAttachment = (doc) => {
@@ -41,11 +61,11 @@ const listCourseNotes = async (req, res) => {
   try {
     const { courseId } = req.params;
     if (!mongoose.Types.ObjectId.isValid(courseId)) return res.status(404).json({ message: 'Course not found' });
-    const course = await Course.findById(courseId).select('instructor isPublished');
+    const course = await Course.findById(courseId).select('_id');
     if (!course) return res.status(404).json({ message: 'Course not found' });
     if (req.user.role === 'learner') {
       const enrolled = await Enrollment.exists({ learner: req.user._id, course: courseId });
-      if (!enrolled && !course.isPublished) return res.status(404).json({ message: 'Course not found' });
+      if (!enrolled) return res.status(403).json({ message: 'Enroll in this course to access its notes' });
     }
     const notes = await Note.find({ course: courseId })
       .populate('addedBy', 'name role')
@@ -87,24 +107,10 @@ const addNote = async (req, res) => {
       return res.status(400).json({ message: 'Note content is required' });
     }
 
-    let attachmentDoc = null;
-    if (req.file && req.fileMeta) {
-      attachmentDoc = await Document.create({
-        course: courseId,
-        title,
-        description: content.slice(0, 1000),
-        category: 'course_material',
-        originalName: req.file.originalname,
-        fileName: req.file.filename,
-        mimeType: req.fileMeta.mime,
-        extension: req.fileMeta.ext,
-        size: req.file.size,
-        uploadedBy: req.user._id,
-        uploadedByRole: req.user.role,
-      });
-    }
-
     const last = await Note.findOne({ course: courseId }).sort({ order: -1 }).select('order').lean();
+    const attachmentDoc = req.file && req.fileMeta
+      ? await createAttachment(req, { course: courseId, title, content })
+      : null;
     let note;
     try {
       note = await Note.create({
@@ -116,10 +122,7 @@ const addNote = async (req, res) => {
         addedBy: req.user._id,
       });
     } catch (createErr) {
-      if (attachmentDoc) {
-        await attachmentDoc.deleteOne().catch(() => {});
-        removeStoredFile(attachmentDoc.fileName);
-      }
+      if (attachmentDoc) await discardAttachment(attachmentDoc);
       throw createErr;
     }
 
@@ -172,37 +175,26 @@ const updateNote = async (req, res) => {
 
     const shouldRemoveAttachment = req.body?.removeAttachment === true || req.body?.removeAttachment === 'true';
     let oldDocToDelete = null;
+    let newDoc = null;
 
     if (req.file && req.fileMeta) {
       if (note.attachment) {
         oldDocToDelete = await Document.findById(note.attachment);
       }
-      const newDoc = await Document.create({
-        course: note.course,
-        title: note.title,
-        description: note.content.slice(0, 1000),
-        category: 'course_material',
-        originalName: req.file.originalname,
-        fileName: req.file.filename,
-        mimeType: req.fileMeta.mime,
-        extension: req.fileMeta.ext,
-        size: req.file.size,
-        uploadedBy: req.user._id,
-        uploadedByRole: req.user.role,
-      });
+      newDoc = await createAttachment(req, note);
       note.attachment = newDoc._id;
     } else if (shouldRemoveAttachment && note.attachment) {
       oldDocToDelete = await Document.findById(note.attachment);
       note.attachment = null;
     }
 
-    await note.save();
-
-    if (oldDocToDelete) {
-      const oldFileName = oldDocToDelete.fileName;
-      await oldDocToDelete.deleteOne().catch(() => {});
-      removeStoredFile(oldFileName);
+    try {
+      await note.save();
+    } catch (error) {
+      if (newDoc) await discardAttachment(newDoc);
+      throw error;
     }
+    if (oldDocToDelete) await discardAttachment(oldDocToDelete);
 
     await note.populate('addedBy', 'name role');
     await note.populate('attachment', 'title originalName mimeType extension size createdAt');
@@ -225,11 +217,7 @@ const deleteNote = async (req, res) => {
     await note.deleteOne();
     if (attachmentId) {
       const doc = await Document.findById(attachmentId);
-      if (doc) {
-        const fileName = doc.fileName;
-        await doc.deleteOne().catch(() => {});
-        removeStoredFile(fileName);
-      }
+      if (doc) await discardAttachment(doc);
     }
     return res.json({ message: 'Note deleted successfully' });
   } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }

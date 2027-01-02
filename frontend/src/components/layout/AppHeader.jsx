@@ -3,9 +3,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useState, useRef, useEffect } from 'react';
 import {
   GraduationCap, ChevronDown, LogOut, User,
-  LayoutGrid, BookOpen, Users, BarChart2,
-  Building2, Shield, PlaySquare, PlusCircle
+  Menu, X, PlusCircle
 } from 'lucide-react';
+import ThemeToggle from '../common/ThemeToggle';
 
 /* ── Per-role navigation ──────────────────────────────────── */
 const NAV = {
@@ -23,7 +23,6 @@ const NAV = {
     { to: '/dashboard/admin', label: 'Overview'  },
     { to: '/admin/users',     label: 'Users'     },
     { to: '/admin/courses',   label: 'Courses'   },
-    { to: '/admin/documents', label: 'Documents' },
     { to: '/admin/activity',  label: 'Analytics' },
   ],
   superAdmin: [
@@ -31,7 +30,6 @@ const NAV = {
     { to: '/superadmin/institutes',  label: 'Institutes'     },
     { to: '/superadmin/admins',      label: 'Administrators' },
     { to: '/superadmin/courses',     label: 'All Courses'    },
-    { to: '/superadmin/documents',   label: 'Documents'      },
   ],
 };
 
@@ -48,6 +46,7 @@ export default function AppHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const menuRef = useRef(null);
+  const headerRef = useRef(null);
 
   const navItems = user ? (NAV[user.role] || []) : [];
 
@@ -55,9 +54,20 @@ export default function AppHeader() {
   useEffect(() => {
     const handler = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+      if (!headerRef.current?.contains(e.target)) setMobileNavOpen(false);
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    const escape = (event) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        setMobileNavOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handler);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', handler);
+      document.removeEventListener('keydown', escape);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -66,12 +76,12 @@ export default function AppHeader() {
   };
 
   return (
-    <header className="app-header animate-fade-in">
-      <div className="flex items-center h-full px-4 lg:px-6 gap-4">
+    <header ref={headerRef} className="app-header animate-fade-in">
+      <div className="flex items-center h-full px-3 lg:px-6 gap-2 lg:gap-4">
 
         {/* ── Logo ── */}
-        <NavLink to="/dashboard" className="flex items-center gap-2 flex-shrink-0 mr-2">
-          <div className="w-7 h-7 rounded bg-accent flex items-center justify-center">
+        <NavLink to="/dashboard" onClick={() => setMobileNavOpen(false)} className="flex items-center gap-2 flex-shrink-0">
+          <div className="w-7 h-7 rounded bg-action flex items-center justify-center">
             <GraduationCap className="w-4 h-4 text-white" />
           </div>
           <span className="text-header-text font-semibold text-base tracking-tight select-none">
@@ -80,7 +90,7 @@ export default function AppHeader() {
         </NavLink>
 
         {/* ── Primary navigation (desktop) ── */}
-        <nav className="hidden md:flex items-center gap-0.5 flex-1">
+        <nav className="hidden lg:flex items-center gap-0.5 flex-1">
           {navItems.map(({ to, label }) => (
             <NavLink
               key={to}
@@ -104,26 +114,28 @@ export default function AppHeader() {
             </NavLink>
           )}
 
+          <ThemeToggle inHeader />
           {/* User menu */}
           {user && (
             <div className="relative" ref={menuRef}>
               <button
-                onClick={() => setMenuOpen(v => !v)}
+                aria-label="Account menu" aria-expanded={menuOpen}
+                onClick={() => { setMobileNavOpen(false); setMenuOpen(v => !v); }}
                 className="flex items-center gap-2 px-2.5 py-1.5 rounded hover:bg-header-hover transition-colors"
               >
-                <div className="w-6 h-6 rounded-full bg-accent flex items-center justify-center
+                <div className="w-6 h-6 rounded-full bg-action flex items-center justify-center
                                 text-white text-2xs font-bold flex-shrink-0">
                   {user.name?.[0]?.toUpperCase()}
                 </div>
-                <div className="hidden sm:block text-left">
-                  <p className="text-sm font-medium text-header-text leading-none">{user.name}</p>
+                <div className="hidden sm:block max-w-32 text-left">
+                  <p className="truncate text-sm font-medium text-header-text leading-tight">{user.name}</p>
                   <p className="text-2xs text-header-muted mt-0.5">{ROLE_LABELS[user.role]}</p>
                 </div>
                 <ChevronDown className="w-3.5 h-3.5 text-header-muted hidden sm:block" />
               </button>
 
               {menuOpen && (
-                <div className="absolute right-0 top-full mt-1 w-52 bg-pg-surface border border-ui-border
+                <div className="absolute right-0 top-full mt-1 w-52 max-w-[calc(100vw-5rem)] max-h-[calc(100dvh-4rem)] overflow-y-auto bg-pg-surface border border-ui-border
                                 shadow-elevated rounded-lg py-1 z-50 animate-slide-down">
                   <div className="px-3 py-2 border-b border-ui-border">
                     <p className="text-xs font-medium text-ink">{user.name}</p>
@@ -152,17 +164,18 @@ export default function AppHeader() {
 
           {/* Mobile nav toggle */}
           <button
-            className="md:hidden btn-icon ml-1"
-            onClick={() => setMobileNavOpen(v => !v)}
+            className="lg:hidden rounded p-2 text-header-text hover:bg-header-hover"
+            aria-label="Navigation menu" aria-expanded={mobileNavOpen}
+            onClick={() => { setMenuOpen(false); setMobileNavOpen(v => !v); }}
           >
-            <LayoutGrid className="w-4 h-4 text-header-text" />
+            {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </div>
 
       {/* ── Mobile navigation ── */}
       {mobileNavOpen && (
-        <div className="md:hidden border-t border-white/10 bg-header-bg px-4 py-2 flex flex-col gap-0.5">
+        <nav className="lg:hidden max-h-[calc(100dvh-56px)] overflow-y-auto border-t border-white/10 bg-header-bg px-4 py-2 flex flex-col gap-0.5 shadow-elevated">
           {navItems.map(({ to, label }) => (
             <NavLink
               key={to}
@@ -174,7 +187,7 @@ export default function AppHeader() {
               {label}
             </NavLink>
           ))}
-        </div>
+        </nav>
       )}
     </header>
   );

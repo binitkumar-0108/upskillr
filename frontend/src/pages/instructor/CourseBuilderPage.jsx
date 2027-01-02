@@ -4,12 +4,11 @@ import { courseService } from '../../api/courseService';
 import { videoService } from '../../api/videoService';
 import { noteService } from '../../api/noteService';
 import { assessmentService } from '../../api/assessmentService';
-import { documentService, formatFileSize, validateDocumentFile } from '../../api/documentService';
+import { documentService, formatFileSize, triggerBlobDownload, validateDocumentFile } from '../../api/documentService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import Modal from '../../components/common/Modal';
 import VideoPublisher from '../../components/common/VideoPublisher';
 import AssessmentEditor from '../../components/common/AssessmentEditor';
-import { triggerBlobDownload } from '../../components/common/DocumentsPanel';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -319,7 +318,7 @@ export default function CourseBuilderPage() {
           className="btn-ghost btn-sm flex items-center gap-1.5 mb-4 -ml-2">
           <ArrowLeft className="w-4 h-4" /> Back to courses
         </button>
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col lg:flex-row items-start justify-between gap-4">
           <div>
             <h1 className="page-title">{course.title}</h1>
             <p className="text-sm text-ink-secondary mt-0.5">
@@ -328,13 +327,13 @@ export default function CourseBuilderPage() {
             </p>
             <span className={`badge mt-2 inline-flex ${course.isPublished ? 'badge-green' : 'badge-yellow'}`}>{course.isPublished ? 'Published' : 'Draft'}</span>
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center lg:justify-end gap-2">
             <button onClick={() => { setCourseForm({ title: course.title, description: course.description || '', category: course.category || '' }); setEditCourseOpen(true); }} className="btn-secondary btn-sm"><Edit2 className="w-3.5 h-3.5" /> Edit details</button>
             <button onClick={handlePublicationToggle} disabled={publishing} className={course.isPublished ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}>{publishing ? 'Saving…' : course.isPublished ? 'Unpublish' : 'Publish course'}</button>
             <button onClick={() => setAddVideoOpen(true)} className="btn-primary">
               <Plus className="w-4 h-4" /> Add Video
             </button>
-            <button onClick={handleDeleteCourse} className="btn-danger">
+            <button onClick={handleDeleteCourse} aria-label="Delete course" className="btn-danger">
               <Trash2 className="w-4 h-4" />
             </button>
           </div>
@@ -344,7 +343,7 @@ export default function CourseBuilderPage() {
       <div className="space-y-6">
         {/* Videos */}
         <div className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-ui-border">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 border-b border-ui-border">
             <div className="flex items-center gap-2">
               <Video className="w-4 h-4 text-ink-secondary" />
               <h2 className="text-sm font-semibold text-ink">Videos ({videos.length})</h2>
@@ -366,7 +365,7 @@ export default function CourseBuilderPage() {
           ) : (
             <div className="divide-y divide-ui-border">
               {videos.map((v, i) => (
-                <div key={v._id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-pg-canvas group">
+                <div key={v._id} className="flex flex-wrap items-center gap-3 px-3 sm:px-5 py-3.5 hover:bg-pg-canvas group">
                   <div className="w-8 h-8 rounded bg-pg-canvas border border-ui-border flex items-center justify-center
                                   text-xs font-medium text-ink-muted flex-shrink-0">
                     {i + 1}
@@ -379,11 +378,11 @@ export default function CourseBuilderPage() {
                     {v.description && <p className="text-2xs text-ink-muted truncate mt-0.5">{v.description}</p>}
                     <VideoPublisher addedBy={v.addedBy} />
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-0 sm:w-auto sm:gap-1">
                     <button onClick={() => navigate(`/learn/${courseId}?video=${v._id}`)} title="Play video" className="btn-icon text-ink-secondary"><Video className="w-3.5 h-3.5" /></button>
                     {(user?.role === 'instructor' || user?.role === 'admin' || user?.role === 'superAdmin') && <button onClick={() => handleShowViews(v)} title="Student views" className="btn-icon text-ink-secondary text-xs">Views</button>}
                     <button onClick={() => setAssessmentEditor({ open: true, assessment: quizFor(v._id), lecture: v })}
-                      className="btn-secondary btn-sm" title={quizFor(v._id) ? 'Edit this video quiz' : 'Add a quiz for this video'}>
+                      className="btn-secondary btn-xs sm:btn-sm" title={quizFor(v._id) ? 'Edit this video quiz' : 'Add a quiz for this video'}>
                       <ClipboardList className="w-3.5 h-3.5" /> {quizFor(v._id) ? 'Edit quiz' : 'Add quiz'}
                     </button>
                     <button onClick={() => { setEditVideo(v); setEditForm({ title: v.title, description: v.description || '', order: v.order }); }}
@@ -406,7 +405,7 @@ export default function CourseBuilderPage() {
           <div className="h-fit overflow-hidden rounded-2xl border border-ui-border bg-pg-surface shadow-sm transition-shadow duration-300 hover:shadow-lg">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ui-border bg-gradient-to-r from-accent-light/70 via-pg-surface to-pg-surface px-5 py-4">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-accent shadow-sm ring-1 ring-accent/10">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-pg-surface text-accent shadow-sm ring-1 ring-accent/10">
                   <FileText className="h-4 w-4" />
                 </span>
                 <div>
@@ -427,9 +426,9 @@ export default function CourseBuilderPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid gap-3 p-4 sm:grid-cols-2">
+              <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 {notes.map((note) => (
-                  <div key={note._id} className="group relative overflow-hidden rounded-xl border border-ui-border bg-white/70 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:bg-white hover:shadow-lg">
+                  <div key={note._id} className="group relative overflow-hidden rounded-xl border border-ui-border bg-pg-surface/70 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:bg-pg-surface hover:shadow-lg">
                     <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-accent/0 via-accent/50 to-emerald-400/0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
@@ -448,7 +447,7 @@ export default function CourseBuilderPage() {
                     {note.attachment && (
                       <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-ui-border bg-pg-canvas/80 px-3 py-2.5 transition-colors group-hover:border-accent/20">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-white text-accent"><Paperclip className="w-3.5 h-3.5" /></span>
+                          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-pg-surface text-accent"><Paperclip className="w-3.5 h-3.5" /></span>
                           <span className="truncate text-xs font-medium text-ink">{note.attachment.originalName}</span>
                           <span className={`badge uppercase flex-shrink-0 ${note.attachment.extension === 'pdf' ? 'badge-red' : 'badge-blue'}`}>
                             {note.attachment.extension}
@@ -462,7 +461,7 @@ export default function CourseBuilderPage() {
                             onClick={() => handleViewAttachment(note.attachment)}
                             disabled={busyDocId === `${note.attachment._id}-view`}
                             title={note.attachment.extension === 'pdf' ? 'View PDF' : 'Open DOCX'}
-                            className="btn-icon text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-accent"
+                            className="btn-icon text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:bg-pg-surface hover:text-accent"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
@@ -470,7 +469,7 @@ export default function CourseBuilderPage() {
                             onClick={() => handleDownloadAttachment(note.attachment)}
                             disabled={busyDocId === `${note.attachment._id}-download`}
                             title="Download attachment"
-                            className="btn-icon text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-accent"
+                            className="btn-icon text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:bg-pg-surface hover:text-accent"
                           >
                             <Download className="w-3.5 h-3.5" />
                           </button>
@@ -485,7 +484,7 @@ export default function CourseBuilderPage() {
 
           {/* Assessments */}
           <div className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden h-fit">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-ui-border">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 border-b border-ui-border">
               <div className="flex items-center gap-2">
                 <ClipboardList className="w-4 h-4 text-ink-secondary" />
                 <h2 className="text-sm font-semibold text-ink">Assessments ({finalAssessments.length})</h2>
@@ -502,7 +501,7 @@ export default function CourseBuilderPage() {
             ) : (
               <div className="divide-y divide-ui-border">
                 {finalAssessments.map((assessment) => (
-                  <div key={assessment._id} className="flex items-start justify-between gap-3 px-5 py-3 hover:bg-pg-canvas">
+                  <div key={assessment._id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 hover:bg-pg-canvas">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-ink truncate">{assessment.title}</p>
                       <p className="text-2xs text-ink-muted mt-0.5">
@@ -617,7 +616,7 @@ export default function CourseBuilderPage() {
 
           {/* Optional Attach Document field */}
           <div className="field-group">
-            <span className="field-label">Attach Document (optional · PDF or DOCX, max 50 MB)</span>
+            <span className="field-label">Attach file (optional · PDF or DOCX, max 50 MB)</span>
             <input
               ref={noteFileInputRef}
               type="file"
@@ -628,7 +627,7 @@ export default function CourseBuilderPage() {
             />
 
             {noteFile ? (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-ui-border bg-pg-canvas px-3 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ui-border bg-pg-canvas px-3 py-2.5">
                 <div className="flex items-center gap-2 min-w-0">
                   <Paperclip className="w-4 h-4 text-accent flex-shrink-0" />
                   <div className="min-w-0">
@@ -659,7 +658,7 @@ export default function CourseBuilderPage() {
                 </div>
               </div>
             ) : existingAttachment ? (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-ui-border bg-pg-canvas px-3 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ui-border bg-pg-canvas px-3 py-2.5">
                 <div className="flex items-center gap-2 min-w-0">
                   <Paperclip className="w-4 h-4 text-ink-secondary flex-shrink-0" />
                   <div className="min-w-0">
@@ -741,7 +740,7 @@ export default function CourseBuilderPage() {
       <Modal
         open={!!previewDoc}
         onClose={closePreview}
-        title={previewDoc?.attachment?.originalName || 'Document Preview'}
+        title={previewDoc?.attachment?.originalName || 'Attachment Preview'}
         size="xl"
       >
         {previewDoc && (

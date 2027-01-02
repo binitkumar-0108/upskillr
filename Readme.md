@@ -1,6 +1,6 @@
 # UpSkillr
 
-UpSkillr is a full-stack MERN learning management system with role-based dashboards, sequential video lessons, notes with PDF/DOCX attachments, server-graded assessments, course ratings, official document management, and real-time progress tracking.
+UpSkillr is a full-stack MERN learning management system with role-based dashboards, sequential video lessons, notes with PDF/DOCX attachments, server-graded assessments, course ratings, and real-time progress tracking.
 
 ## Team
 
@@ -33,25 +33,22 @@ UpSkillr is a full-stack MERN learning management system with role-based dashboa
   - *Admin / Super Admin:* live platform totals, recent activity feed, weekly/monthly enrollment trends, user management, and instructor verification panel.
   - *Instructor:* course overview, active students, completion percentages, weekly/monthly progress & view stats, top videos, recent viewers, and average ratings.
 
-### Document Upload & Note Attachments (New)
+### Course notes and attachments
+- Open **Notes** on the course page or inside the player to search notes, preview PDFs and download attachments. Enrolled learners can read all notes immediately. Viewing or downloading a file does not affect progress or unlock lessons.
 - **Attachments Inside Notes:** Instructors can optionally attach **PDF or DOCX** documents (study guides, syllabus, reference materials) directly inside the **Add / Edit Note** modal on the Course Build page.
   - Shows selected filename, format badge, and file size before saving.
   - Supports **replace** and **remove** before submitting.
   - Displays an **upload progress bar** and toast notifications.
   - Attachments appear directly with their respective note for both instructors and enrolled learners.
-- **Admin & Super Admin Documents Manager:** Dedicated **Documents** page (`/admin/documents`, `/superadmin/documents`) and per-course **Documents** modal on `AdminCoursesPage` to upload and manage:
-  - Course brochures
-  - Information documents
-  - PDF guides
-  - Course materials & DOCX files
-  - Includes search, scope filter (`Platform-wide` / `Course-attached`), and document type filter.
+- Admins and super admins can also open **Notes** from the course list. Only files attached to notes appear in the app. Standalone uploads remain in storage.
 - **Security & Validation (50 MB Limit):**
   - Accepts **only PDF (`.pdf`) and DOCX (`.docx`)** files up to **50 MB per file** (enforced on both frontend and backend).
   - Validates file extension, MIME type, and file header **magic bytes** (`%PDF-` / `PK\x03\x04`) to reject spoofed files.
-  - Stored with random UUID filenames inside `backend/uploads/documents/` (git-ignored, never served publicly).
+  - Files are validated in `backend/uploads/documents/` and streamed into the shared MongoDB GridFS bucket `courseFiles`. The temporary copy is removed after upload. Back up both `courseFiles.files` and `courseFiles.chunks` along with the document records.
+  - Earlier uploads still use the original backend’s local folder. If a file is missing, use **Edit Note** to replace the attachment with the original PDF or DOCX. The new upload will be available to all updated servers using the same database.
   - Served strictly through authenticated, role- and enrollment-checked API endpoints with `X-Content-Type-Options: nosniff`.
   - Inline PDF preview modal and safe attachment download for DOCX/PDF files.
-  - Deleting or replacing a note/document/course automatically removes old files from disk.
+  - Deleting or replacing a note, document, or course removes its old files from storage.
 
 ## Document & Note Attachment APIs
 
@@ -112,8 +109,8 @@ Public registration only allows learner and instructor accounts. It does not all
 
 ## Quick role walkthrough
 
-- **Super Admin:** review platform totals and activity, manage Admin accounts, verify instructors, browse all courses, and upload/manage official & course documents.
-- **Admin:** view live user/course/enrollment data, manage user roles and active status, verify instructors, browse courses, inspect video view records, and upload/manage official & course documents.
+- **Super Admin:** review platform totals and activity, manage Admin accounts, verify instructors, and browse all courses and their notes.
+- **Admin:** view live user/course/enrollment data, manage user roles and active status, verify instructors, browse courses and their notes, and inspect video view records.
 - **Instructor:** create and publish courses, add videos, notes (with optional PDF/DOCX attachments up to 50 MB), and MCQ assessments, play lessons, and track student progress and video views.
 - **Learner:** register, browse verified published courses, enroll, watch lectures in sequence, read notes, view/download attached PDF/DOCX documents, take server-graded assessments, track progress, and submit course ratings.
 

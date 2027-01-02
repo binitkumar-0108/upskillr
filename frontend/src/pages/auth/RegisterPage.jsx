@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { GraduationCap, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -8,7 +8,13 @@ import { ROLE_HOME } from '../../constants/roles';
 export default function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'learner' });
+  const { state } = useLocation();
+  const [form, setForm] = useState({
+    name: '',
+    email: state?.email ?? '',
+    password: '',
+    role: state?.role === 'instructor' ? 'instructor' : 'learner',
+  });
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -25,14 +31,15 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-pg-canvas flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
+      <>
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-accent mb-4">
+          <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-action mb-4">
             <GraduationCap className="w-5 h-5 text-white" />
           </div>
           <h1 className="text-xl font-bold text-ink">Create an account</h1>
-          <p className="text-sm text-ink-secondary mt-1">Join UpSkillr today</p>
+          <p className="text-sm text-ink-secondary mt-1">
+            {state?.email ? 'We couldn’t find an account for this email. Sign up below.' : 'Join UpSkillr today'}
+          </p>
         </div>
 
         <div className="bg-pg-surface border border-ui-border rounded-lg shadow-surface p-6">
@@ -50,7 +57,7 @@ export default function RegisterPage() {
             <div className="field-group">
               <label className="field-label">Password</label>
               <div className="relative">
-                <input name="password" type={showPw ? 'text' : 'password'} className="field pr-9"
+                <input name="password" type={showPw ? 'text' : 'password'} autoComplete="new-password" className="field pr-9"
                   placeholder="Minimum 6 characters" value={form.password} onChange={handleChange} required />
                 <button type="button" onClick={() => setShowPw(v => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink">
@@ -71,10 +78,9 @@ export default function RegisterPage() {
           </form>
           <p className="text-xs text-ink-secondary text-center mt-4">
             Already have an account?{' '}
-            <Link to="/login" className="text-accent font-medium hover:underline">Sign in</Link>
+            <Link to="/login" replace state={{ fromHome: true }} className="text-accent font-medium hover:underline">Sign in</Link>
           </p>
         </div>
-      </div>
-    </div>
+      </>
   );
 }

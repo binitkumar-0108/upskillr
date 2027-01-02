@@ -89,7 +89,7 @@ export default function InstitutesPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden">
+      <div className="bg-pg-surface border border-ui-border rounded-lg overflow-x-auto">
         <table className="data-table">
           <thead>
             <tr>
@@ -132,12 +132,11 @@ export default function InstitutesPage() {
                 <td className="text-right">
                   <div className="relative inline-block">
                     <button onClick={() => setOpenMenu(openMenu === inst._id ? null : inst._id)}
-                      className="btn-icon">
+                      className="btn-icon" aria-label={`Actions for ${inst.name}`}>
                       <MoreHorizontal className="w-4 h-4" />
                     </button>
                     {openMenu === inst._id && (
-                      <div className="absolute right-0 top-8 w-44 bg-pg-surface border border-ui-border
-                                      shadow-elevated rounded-lg py-1 z-20 animate-slide-down">
+                      <Modal open size="sm" title={inst.name} onClose={() => setOpenMenu(null)}>
                         <button onClick={() => { openEdit(inst); setOpenMenu(null); }}
                           className="w-full text-left px-3 py-2 text-sm hover:bg-pg-canvas transition-colors">
                           Edit details
@@ -151,7 +150,7 @@ export default function InstitutesPage() {
                           className="w-full text-left px-3 py-2 text-sm text-st-danger hover:bg-st-danger-b transition-colors">
                           Delete institute
                         </button>
-                      </div>
+                      </Modal>
                     )}
                   </div>
                 </td>

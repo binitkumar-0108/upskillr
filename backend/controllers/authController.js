@@ -24,7 +24,10 @@ const register = async (req, res) => {
 const login = async (req, res) => {
   try {
     const user = await User.findOne({ email: req.body.email?.trim().toLowerCase() });
-    if (!user || !user.isActive || !(await bcrypt.compare(req.body.password || '', user.password))) return res.status(401).json({ message: 'Invalid email or password' });
+    if (!user) {
+      return res.status(401).json({ code: 'EMAIL_NOT_REGISTERED', message: 'No account found for this email.' });
+    }
+    if (!user.isActive || !(await bcrypt.compare(req.body.password || '', user.password))) return res.status(401).json({ message: 'Invalid email or password' });
     return res.json(issueSession(user));
   } catch (error) { return res.status(500).json({ message: error.message || 'Server error' }); }
 };

@@ -18,23 +18,30 @@ export function AuthProvider({ children }) {
   });
 
   const [enrollments, setEnrollments] = useState({});
+  const [loadedLearnerId, setLoadedLearnerId] = useState(null);
   const [progress, setProgress] = useState({});
   const [assessmentProgress, setAssessmentProgress] = useState({});
   const learnerId = user?._id;
   const learnerRole = user?.role;
 
   useEffect(() => {
-    if (!learnerId || learnerRole !== 'learner') { setEnrollments({}); setProgress({}); setAssessmentProgress({}); return undefined; }
+    if (!learnerId || learnerRole !== 'learner') { setLoadedLearnerId(null); setEnrollments({}); setProgress({}); setAssessmentProgress({}); return undefined; }
     let current = true;
-    Promise.all([
-      courseService.getMyEnrollments(),
-      progressService.getMine(),
-      progressService.getMyAssessments().catch(() => []),
-    ]).then(([rows, completedLessons, completedAssessments]) => {
+    courseService.getMyEnrollments().then((rows) => {
       if (!current) return;
       const next = {};
       rows.forEach(({ course, enrolledAt }) => { if (course?._id) next[`${learnerId}_${course._id}`] = { enrolledAt, status: 'active' }; });
       setEnrollments(next);
+    }).catch(() => {
+      if (current) setEnrollments({});
+    }).finally(() => {
+      if (current) setLoadedLearnerId(learnerId);
+    });
+    Promise.all([
+      progressService.getMine(),
+      progressService.getMyAssessments().catch(() => []),
+    ]).then(([completedLessons, completedAssessments]) => {
+      if (!current) return;
       const completed = {};
       completedLessons.forEach(({ courseId, videoId, completedAt }) => { completed[`${learnerId}_${courseId}_${videoId}`] = { completedAt }; });
       setProgress(completed);
@@ -53,7 +60,14 @@ export function AuthProvider({ children }) {
       const safe = { ...data.user, token: data.token };
       setUser(safe); localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
       return { success: true, user: safe };
-    } catch (error) { return { success: false, message: error.response?.data?.message || 'Unable to sign in' }; }
+    } catch (error) {
+      return {
+        success: false,
+        code: error.response?.data?.code,
+        invalidCredentials: error.response?.status === 401,
+        message: error.response?.data?.message || 'Unable to sign in',
+      };
+    }
   };
 
   const register = async (name, email, password, role = 'learner') => {
@@ -149,6 +163,7 @@ export function AuthProvider({ children }) {
         setupSuperAdmin,
         logout,
         isEnrolled,
+        enrollmentsLoading: learnerRole === 'learner' && loadedLearnerId !== learnerId,
         enroll,
         getMyEnrollments,
         isVideoCompleted,

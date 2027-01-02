@@ -71,7 +71,7 @@ export default function StudentProgressPanel({ overview }) {
 
   return (
     <section className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden">
-      <header className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-ui-border">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-ui-border">
         <div>
           <h2 className="text-sm font-semibold text-ink">Student Progress</h2>
           <p className="text-2xs text-ink-muted">{mode === 'monthly' ? `${year} · monthly` : `Last ${weekly.length || 8} weeks`} · click a bar to see students</p>
@@ -83,7 +83,7 @@ export default function StudentProgressPanel({ overview }) {
               type="button"
               onClick={() => changeMode(option)}
               aria-pressed={mode === option}
-              className={`px-2.5 py-1 text-2xs font-medium capitalize transition-colors ${mode === option ? 'bg-accent text-white' : 'text-ink-secondary hover:bg-pg-canvas'}`}
+              className={`px-2.5 py-1 text-2xs font-medium capitalize transition-colors ${mode === option ? 'bg-action text-white' : 'text-ink-secondary hover:bg-pg-canvas'}`}
             >
               {option}
             </button>
@@ -105,7 +105,7 @@ export default function StudentProgressPanel({ overview }) {
       </div>
 
       <div className="p-5">
-        <div className="flex items-end gap-1 h-24">
+        <div className="flex items-end gap-1 h-24 overflow-x-auto pb-2">
           {bars.map((bar) => {
             const isSelected = bar.key === selectedKey;
             return (
@@ -115,12 +115,12 @@ export default function StudentProgressPanel({ overview }) {
                 onClick={() => setSelectedKey(isSelected ? null : bar.key)}
                 title={bar.title}
                 aria-label={bar.title}
-                className="flex-1 h-full flex flex-col items-center justify-end gap-1 group"
+                className="flex-1 h-full whitespace-nowrap flex flex-col items-center justify-end gap-1 group"
               >
                 <span className={`text-2xs ${isSelected ? 'text-accent font-semibold' : 'text-ink-muted'}`}>{bar.value || ''}</span>
                 <div
                   className={`w-full rounded-sm transition-colors ${isSelected ? 'bg-accent' : 'bg-accent group-hover:bg-accent-hover'}`}
-                  style={{ height: `${(bar.value / maxValue) * 100}%`, minHeight: bar.value ? '4px' : '1px', opacity: bar.value ? (isSelected ? 1 : 0.8) : 0.16 }}
+                  style={{ height: `calc((100% - 40px) * ${bar.value / maxValue})`, minHeight: bar.value ? '4px' : '1px', opacity: bar.value ? (isSelected ? 1 : 0.8) : 0.16 }}
                 />
                 <span className={`text-2xs whitespace-nowrap ${isSelected ? 'text-accent font-semibold' : 'text-ink-muted'}`}>{bar.tick}</span>
               </button>

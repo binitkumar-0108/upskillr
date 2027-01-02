@@ -60,17 +60,17 @@ export default function LearnerDashboard() {
 
       {/* Summary strip */}
       {enrolledCourses.length > 0 && (
-        <div className="bg-pg-surface border border-ui-border rounded-lg p-5 mb-6 flex flex-wrap gap-8">
+        <div className="bg-pg-surface border border-ui-border rounded-lg p-5 mb-6 grid grid-cols-2 sm:flex sm:flex-wrap gap-4 sm:gap-8">
           <div>
             <p className="text-3xl font-bold text-ink">{enrolledCourses.length}</p>
             <p className="text-xs text-ink-secondary mt-0.5">Courses enrolled</p>
           </div>
-          <div className="w-px bg-border self-stretch" />
+          <div className="w-px bg-ui-border self-stretch hidden sm:block" />
           <div>
             <p className="text-3xl font-bold text-ink">{inProgress}</p>
             <p className="text-xs text-ink-secondary mt-0.5">In progress</p>
           </div>
-          <div className="w-px bg-border self-stretch hidden sm:block" />
+          <div className="w-px bg-ui-border self-stretch hidden sm:block" />
           <div>
             <p className="text-3xl font-bold text-ink">{completed}</p>
             <p className="text-xs text-ink-secondary mt-0.5 flex items-center gap-1">

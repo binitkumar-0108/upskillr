@@ -6,7 +6,9 @@ const { allowRoles } = require('../middleware/auth');
 
 router.get('/mine', allowRoles('learner'), async (req, res) => {
   try {
-    const rows = await Enrollment.find({ learner: req.user._id }).populate('course').sort({ enrolledAt: -1 });
+    const rows = await Enrollment.find({ learner: req.user._id })
+      .populate({ path: 'course', populate: { path: 'instructor', select: 'name' } })
+      .sort({ enrolledAt: -1 });
     res.json(rows);
   } catch (error) { res.status(500).json({ message: error.message }); }
 });

@@ -38,7 +38,7 @@ export default function CourseCatalogPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-2 mb-6">
+      <div className="flex flex-col gap-3 mb-6">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
           <input className="field pl-9" placeholder="Search courses…" value={search} onChange={e => setSearch(e.target.value)} />
@@ -48,7 +48,7 @@ export default function CourseCatalogPage() {
             <button key={cat} onClick={() => setCategory(cat)}
               className={`px-3 py-1.5 rounded text-xs font-medium border transition-colors ${
                 category === cat
-                  ? 'bg-accent text-white border-accent'
+                  ? 'bg-action text-white border-action'
                   : 'bg-pg-surface text-ink-secondary border-ui-border hover:border-ui-border-strong hover:text-ink'
               }`}>
               {cat}

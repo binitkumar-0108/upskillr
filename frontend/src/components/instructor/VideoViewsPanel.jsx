@@ -55,11 +55,11 @@ export default function VideoViewsPanel({ overview }) {
             <h3 className="text-xs font-semibold text-ink uppercase tracking-wide">Monthly views</h3>
             <span className="text-2xs text-ink-muted">{new Date().getFullYear()}</span>
           </div>
-          <div className="flex items-end gap-1.5 h-28">
+          <div className="flex items-end gap-1.5 h-28 overflow-x-auto pb-2">
             {monthly.map((row, index) => (
-              <div key={MONTHS[index]} className="flex-1 flex flex-col items-center gap-1" title={`${row.value} views in ${MONTHS[index]}`}>
-                <span className="text-2xs text-ink-muted">{row.value || ''}</span>
-                <div className="w-full rounded-sm bg-accent" style={{ height: `${(row.value / maxMonth) * 100}%`, minHeight: row.value ? '4px' : '1px', opacity: row.value ? 0.85 : 0.15 }} />
+              <div key={MONTHS[index]} className="flex-1 h-full flex flex-col justify-end items-center gap-1" title={`${row.value} views in ${MONTHS[index]}`}>
+                <span className="text-2xs text-ink-muted whitespace-nowrap">{row.value || ''}</span>
+                <div className="w-full rounded-sm bg-accent" style={{ height: `calc((100% - 40px) * ${row.value / maxMonth})`, minHeight: row.value ? '4px' : '1px', opacity: row.value ? 0.85 : 0.15 }} />
                 <span className="text-2xs text-ink-muted">{MONTHS[index][0]}</span>
               </div>
             ))}
@@ -70,11 +70,11 @@ export default function VideoViewsPanel({ overview }) {
             <h3 className="text-xs font-semibold text-ink uppercase tracking-wide">Weekly views</h3>
             <span className="text-2xs text-ink-muted">Last {weekly.length || 8} weeks</span>
           </div>
-          <div className="flex items-end gap-2 h-28">
+          <div className="flex items-end gap-2 h-28 overflow-x-auto pb-2">
             {weekly.map((row) => (
-              <div key={String(row.weekStart)} className="flex-1 flex flex-col items-center gap-1" title={`${row.value} views in week of ${shortDate(row.weekStart)}`}>
-                <span className="text-2xs text-ink-muted">{row.value || ''}</span>
-                <div className="w-full rounded-sm bg-accent" style={{ height: `${(row.value / maxWeek) * 100}%`, minHeight: row.value ? '4px' : '1px', opacity: row.value ? 0.85 : 0.15 }} />
+              <div key={String(row.weekStart)} className="flex-1 h-full flex flex-col justify-end items-center gap-1" title={`${row.value} views in week of ${shortDate(row.weekStart)}`}>
+                <span className="text-2xs text-ink-muted whitespace-nowrap">{row.value || ''}</span>
+                <div className="w-full rounded-sm bg-accent" style={{ height: `calc((100% - 40px) * ${row.value / maxWeek})`, minHeight: row.value ? '4px' : '1px', opacity: row.value ? 0.85 : 0.15 }} />
                 <span className="text-2xs text-ink-muted whitespace-nowrap">{shortDate(row.weekStart)}</span>
               </div>
             ))}

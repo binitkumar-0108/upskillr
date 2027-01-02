@@ -64,7 +64,7 @@ export default function InstructorCoursesPage() {
         </div>
       ) : (
         <div className="bg-pg-surface border border-ui-border rounded-lg overflow-hidden">
-          <table className="data-table">
+          <table className="data-table course-table">
             <thead>
               <tr>
                 <th>Course</th>

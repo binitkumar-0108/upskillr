@@ -9,14 +9,14 @@ import ProgressBar from '../../components/common/ProgressBar';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import VideoPublisher from '../../components/common/VideoPublisher';
 import Modal from '../../components/common/Modal';
-import DocumentsPanel from '../../components/common/DocumentsPanel';
+import CourseNotesButton from '../../components/common/CourseNotesButton';
 import toast from 'react-hot-toast';
 import { BookOpen, Play, CheckCircle, Lock, Star, ClipboardList, FileText } from 'lucide-react';
 
 export default function CourseDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user, isEnrolled, enroll, isVideoCompleted, getCourseProgress } = useAuth();
+  const { user, isEnrolled, enrollmentsLoading, enroll, isVideoCompleted, getCourseProgress } = useAuth();
   const [course, setCourse] = useState(null);
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -81,7 +81,7 @@ export default function CourseDetailPage() {
     <div className="page-chrome animate-fade-in">
       {/* Course header */}
       <div className="bg-pg-surface border border-ui-border rounded-lg p-6 mb-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
             {course.category && <span className="badge badge-blue mb-2">{course.category}</span>}
             <h1 className="text-2xl font-bold text-ink mt-2 leading-snug">{course.title}</h1>
@@ -97,9 +97,9 @@ export default function CourseDetailPage() {
                   <ClipboardList className="w-3.5 h-3.5" /> {assessmentCount} assessment{assessmentCount!==1?'s':''}
                 </span>
               )}
-              {course.documentCount > 0 && (
+              {course.noteCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5" /> {course.documentCount} document{course.documentCount!==1?'s':''}
+                  <FileText className="w-3.5 h-3.5" /> {course.noteCount} note{course.noteCount!==1?'s':''}
                 </span>
               )}
               {avgRating && (
@@ -112,8 +112,8 @@ export default function CourseDetailPage() {
           </div>
 
           {/* Enroll / continue */}
-          <div className="bg-pg-canvas border border-ui-border rounded-lg p-4 min-w-[200px]">
-            {enrolled ? (
+          <div className="bg-pg-canvas border border-ui-border rounded-lg p-4 sm:w-56 sm:shrink-0">
+            {enrollmentsLoading ? <LoadingSpinner /> : enrolled ? (
               <div className="space-y-3">
                 <div className="flex items-center gap-1.5 text-st-success text-sm font-medium">
                   <CheckCircle className="w-4 h-4" /> Enrolled
@@ -122,6 +122,7 @@ export default function CourseDetailPage() {
                 <button onClick={() => navigate(`/learn/${id}`)} className="btn-primary w-full justify-center">
                   {progress > 0 ? 'Continue Learning' : 'Start Learning'}
                 </button>
+                {course.noteCount > 0 && <CourseNotesButton courseId={id} />}
                 {user?.role === 'learner' && canRate && !myRating ? (
                   <button onClick={() => setRatingOpen(true)} className="btn-secondary w-full justify-center btn-sm">Rate this course</button>
                 ) : myRating ? (
@@ -132,7 +133,11 @@ export default function CourseDetailPage() {
                 ) : user?.role === 'learner' && enrolled && !ratingLoading ? <p className="text-xs text-ink-muted">Complete all lessons to rate this course.</p> : null}
               </div>
             ) : canPlay ? (
-              <div className="space-y-3"><p className="text-sm text-ink-secondary">Preview course videos</p><button onClick={() => videos[0] && navigate(`/learn/${id}?video=${videos[0]._id}`)} disabled={!videos.length} className="btn-primary w-full justify-center"><Play className="w-4 h-4" /> Play first video</button></div>
+              <div className="space-y-3">
+                <p className="text-sm text-ink-secondary">Preview course videos</p>
+                <button onClick={() => videos[0] && navigate(`/learn/${id}?video=${videos[0]._id}`)} disabled={!videos.length} className="btn-primary w-full justify-center"><Play className="w-4 h-4" /> Play first video</button>
+                {course.noteCount > 0 && <CourseNotesButton courseId={id} />}
+              </div>
             ) : (
               <div className="space-y-3">
                 <p className="text-sm text-ink-secondary">Enroll to access all videos and track progress.</p>
@@ -157,8 +162,8 @@ export default function CourseDetailPage() {
           ) : (
             <div className="divide-y divide-ui-border">
               {videos.map((v) => (
-                <div key={v._id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-pg-canvas">
-                  <button onClick={() => canPlay ? navigate(`/learn/${id}?video=${v._id}`) : handleEnroll()} className="flex items-center gap-3 flex-1 min-w-0 text-left group">
+                <div key={v._id} className="flex flex-wrap items-center gap-3 px-4 py-3.5 hover:bg-pg-canvas">
+                  <button onClick={() => canPlay ? navigate(`/learn/${id}?video=${v._id}`) : handleEnroll()} className="flex items-center gap-2 basis-full sm:flex-1 min-w-0 text-left group">
                     <div className="w-7 h-7 rounded border border-ui-border bg-pg-canvas flex items-center justify-center text-xs text-ink-muted flex-shrink-0 group-hover:border-accent/40">{canPlay ? <Play className="w-3 h-3" /> : <Lock className="w-3 h-3" />}</div>
                     <div className="flex-1 min-w-0"><p className="text-sm font-medium text-ink truncate group-hover:text-accent">{v.title}</p>{v.description && <p className="text-2xs text-ink-muted truncate mt-0.5">{v.description}</p>}<VideoPublisher addedBy={v.addedBy} /></div>
                     {v.hasAssessment && <span className="badge badge-blue flex-shrink-0">Quiz</span>}
@@ -188,20 +193,6 @@ export default function CourseDetailPage() {
           </div>
         )}
       </div>
-
-      {canPlay && (
-        <div className="mt-6">
-          <DocumentsPanel
-            courseId={id}
-            canManage={['admin', 'superAdmin'].includes(user?.role)}
-            showCategorySelect={['admin', 'superAdmin'].includes(user?.role)}
-            compact
-            title="Course Documents"
-            emptyTitle="No documents attached"
-            emptyDescription="Uploaded PDF and DOCX brochures, guides, and study materials will appear here."
-          />
-        </div>
-      )}
 
       <Modal open={ratingOpen} onClose={() => setRatingOpen(false)} title="Rate this Course">
         <div className="space-y-4">

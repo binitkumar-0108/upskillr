@@ -19,11 +19,11 @@ axiosInstance.interceptors.request.use((config) => {
   return config;
 });
 
-// Handle 401 globally — clear session
+// Let the login form handle rejected credentials without reloading the page.
 axiosInstance.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    if (err.response?.status === 401 && err.config?.url !== '/auth/login') {
       localStorage.removeItem('upskillr_user');
       window.location.href = '/login';
     }
